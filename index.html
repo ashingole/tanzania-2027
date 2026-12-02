@@ -2836,6 +2836,7 @@
               <span class="tag tag-slate" id="mydocs-folder-badge">My Private Folder</span>
             </div>
             <div class="header-actions">
+              <button type="button" id="mydocs-scan-all-btn" class="btn btn-primary btn-sm ro-allow" onclick="scanFolderDocumentsAndApply('mine')">✨ Scan Docs &amp; Auto-Fill Dates</button>
               <button type="button" class="btn btn-accent btn-sm ro-allow" onclick="triggerMyDocsUpload()">
                 <i data-lucide="upload" aria-hidden="true"></i>
                 <span>+ Upload Document</span>
@@ -2872,6 +2873,7 @@
               <span class="tag tag-slate" id="alldocs-total-badge">0 Files</span>
             </div>
             <div class="header-actions">
+              <button type="button" id="alldocs-scan-all-btn" class="btn btn-primary btn-sm ro-allow" onclick="scanFolderDocumentsAndApply('all')">✨ Scan Group Docs &amp; Fill Roster</button>
               <button type="button" class="btn btn-accent btn-sm ro-allow" onclick="triggerMyDocsUpload()">+ Upload to My Folder</button>
               <button type="button" class="btn btn-secondary btn-sm ro-allow" onclick="loadUserDocuments(true)">Refresh Group Docs</button>
             </div>
@@ -8624,10 +8626,86 @@ Quotation Requirements:
       });
     }
 
+    const SMART_DOC_EXTRACT_PROMPT =
+      'Inspect ALL attached documents carefully (flight tickets, passports, Tanzania eVisas, or lodging confirmations). ' +
+      '(1) For ANY PASSPORT image/PDF: read the holder\'s full name and exact Date of Expiry (convert to YYYY-MM-DD, cross-checking the bottom MRZ line YYMMDD), then IMMEDIATELY call update_passenger for EACH passport holder with currentName, newName (if placeholder), passport=true, and passportExpiry=YYYY-MM-DD. ' +
+      '(2) For ANY VISA / eVISA: read the traveler name and valid-until expiration date (YYYY-MM-DD) and IMMEDIATELY call update_passenger with visa=true and visaExpiry=YYYY-MM-DD. ' +
+      '(3) For ANY FLIGHT TICKET / E-TICKET: extract all flight dates/times (outboundDepart, jroArrival, jroDeparture, returnArrive), airports, fare cost, and EVERY traveler name, then IMMEDIATELY call apply_ticket_itinerary. ' +
+      '(4) For ANY HOTEL / LODGE CONFIRMATION: call update_itinerary_row with confirmed status/cost. Call all needed tools in this turn.';
+
+    async function prepareImageBase64ForGemini(blob, mimeType) {
+      const m = String(mimeType || blob.type || '').toLowerCase();
+      if (!m.startsWith('image/') || m === 'image/svg+xml' || typeof document === 'undefined' || typeof Image === 'undefined') {
+        return { base64Data: await readFileAsBase64(blob), mimeType: m || 'application/octet-stream' };
+      }
+      // Small images already <= 350 KB can be sent raw with zero re-encoding
+      if (blob.size && blob.size <= 350 * 1024) {
+        return { base64Data: await readFileAsBase64(blob), mimeType: m };
+      }
+      try {
+        const objUrl = URL.createObjectURL(blob);
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = objUrl;
+        });
+        URL.revokeObjectURL(objUrl);
+
+        const maxDim = 1600;
+        let w = img.naturalWidth || img.width || 1200;
+        let h = img.naturalHeight || img.height || 900;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx2d = canvas.getContext('2d');
+        if (ctx2d) {
+          ctx2d.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+          if (b64) return { base64Data: b64, mimeType: 'image/jpeg' };
+        }
+      } catch (e) {}
+      return { base64Data: await readFileAsBase64(blob), mimeType: m || 'image/jpeg' };
+    }
+
+    async function buildAiAttachmentFromDoc(doc) {
+      const mime = inferDocumentMimeType(doc);
+      let base64Data = '';
+      let outMime = mime;
+      let textContent = doc.cachedText || '';
+      const blob = await fetchTypedDocumentBlob(doc);
+      if (/text\/|rfc822|json|csv|markdown/i.test(blob.type) || /\.(txt|eml|csv|md|json)$/i.test(doc.file_name)) {
+        textContent = await blob.text();
+      } else if (mime.startsWith('image/')) {
+        const prep = await prepareImageBase64ForGemini(blob, mime);
+        base64Data = prep.base64Data;
+        outMime = prep.mimeType;
+      } else {
+        base64Data = await readFileAsBase64(blob);
+      }
+      return {
+        docId: doc.id,
+        name: doc.file_name,
+        mimeType: outMime,
+        base64Data,
+        textContent,
+        content_sha256: doc.content_sha256,
+        normalized_text_sha256: doc.normalized_text_sha256,
+        info_fingerprint: doc.info_fingerprint
+      };
+    }
+
     async function processUploadedFiles(fileList) {
       hideAiDocError();
 
       const files = Array.from(fileList || []);
+      let newlyAttachedCount = 0;
       for (const file of files) {
         const fileName = file.name || `pasted-${Date.now()}.png`;
         if (file.size > 12 * 1024 * 1024) {
@@ -8648,6 +8726,7 @@ Quotation Requirements:
         let normalizedTextSha256 = null;
         let infoFingerprint = '';
         let base64Data = '';
+        let aiMime = mime;
 
         if (isText) {
           textContent = new TextDecoder().decode(buf);
@@ -8656,6 +8735,10 @@ Quotation Requirements:
             normalizedTextSha256 = await sha256Hex(new TextEncoder().encode(norm).buffer);
             infoFingerprint = extractInfoFingerprint(textContent);
           }
+        } else if (mime.startsWith('image/')) {
+          const prep = await prepareImageBase64ForGemini(file, mime);
+          base64Data = prep.base64Data;
+          aiMime = prep.mimeType;
         } else {
           base64Data = await readFileAsBase64(file);
         }
@@ -8746,16 +8829,22 @@ Quotation Requirements:
         pendingAiAttachments.push({
           docId: savedRow.id,
           name: fileName,
-          mimeType: mime,
+          mimeType: aiMime,
           base64Data,
           textContent: isText ? textContent : '',
           content_sha256: contentSha256,
           normalized_text_sha256: normalizedTextSha256,
           info_fingerprint: infoFingerprint
         });
+        newlyAttachedCount++;
         renderAiAttachTray();
         if (!document.getElementById('vault-modal')?.hidden) renderVaultModalList();
         showToast(`Saved "${fileName}" into your private folder & attached.`);
+      }
+
+      if (newlyAttachedCount > 0 && !isReadOnlyView && !aiGenerating) {
+        openAiDrawer();
+        runAutoExtractTicketsFromAttachments();
       }
     }
 
@@ -8769,7 +8858,7 @@ Quotation Requirements:
       }
       tray.hidden = false;
       const extractBtn = !isReadOnlyView
-        ? `<button type="button" class="btn btn-accent btn-sm ro-allow" style="padding:3px 9px; font-size:0.74rem;" onclick="runAutoExtractTicketsFromAttachments()">✨ Auto-Extract Tickets &amp; Update Plan</button>`
+        ? `<button type="button" class="btn btn-accent btn-sm ro-allow" style="padding:3px 9px; font-size:0.74rem;" onclick="runAutoExtractTicketsFromAttachments()">✨ Auto-Extract Tickets, Passports &amp; Visas</button>`
         : '';
       tray.innerHTML = pendingAiAttachments.map((att, idx) => `
         <span class="ai-attach-chip">
@@ -8790,10 +8879,7 @@ Quotation Requirements:
         saveAiConfig();
         renderAiSettingsInputs();
       }
-      handleAiChatSubmit(
-        null,
-        'Extract all flight dates/times (outbound departure, JRO/destination arrival, return departure, trip start & end), origin/destination airports, ticket total cost if shown, and EVERY traveler name listed on the attached ticket/confirmation, then immediately call apply_ticket_itinerary to update my dashboard and roster.'
-      );
+      handleAiChatSubmit(null, SMART_DOC_EXTRACT_PROMPT);
     }
 
     function removePendingAiAttachment(idx) {
@@ -8847,6 +8933,7 @@ Quotation Requirements:
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <button type="button" class="btn btn-primary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="openDocumentInBrowser(this.dataset.docId)">Open ↗</button>
+            ${!isReadOnlyView ? `<button type="button" class="btn btn-accent btn-sm ro-allow" data-doc-id="${idAttr}" onclick="scanSingleDocumentAndApply(this.dataset.docId)" title="Extract passport, visa, or ticket dates into your plan">✨ Scan &amp; Fill</button>` : ''}
             <button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="attachDocumentByIdToChat(this.dataset.docId)">Ask Gemini</button>
             <button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="downloadDocumentById(this.dataset.docId)">Download</button>
             ${deleteControl}
@@ -9023,33 +9110,80 @@ Quotation Requirements:
         openAiDrawer();
         return;
       }
-      let base64Data = '';
-      let textContent = doc.cachedText || '';
       try {
-        const blob = await fetchTypedDocumentBlob(doc);
-        if (/text\/|rfc822|json|csv|markdown/i.test(blob.type) || /\.(txt|eml|csv|md|json)$/i.test(doc.file_name)) {
-          textContent = await blob.text();
-        } else {
-          base64Data = await readFileAsBase64(blob);
-        }
+        const att = await buildAiAttachmentFromDoc(doc);
+        pendingAiAttachments.push(att);
       } catch (err) {
         showAiDocError(err && err.message ? err.message : ('Could not load document: ' + err));
         return;
       }
-      pendingAiAttachments.push({
-        docId: doc.id,
-        name: doc.file_name,
-        mimeType: inferDocumentMimeType(doc),
-        base64Data,
-        textContent,
-        content_sha256: doc.content_sha256,
-        normalized_text_sha256: doc.normalized_text_sha256,
-        info_fingerprint: doc.info_fingerprint
-      });
       renderAiAttachTray();
       closeVaultModal();
       openAiDrawer();
       showToast(`Attached "${doc.file_name}" to Gemini Copilot.`);
+    }
+
+    async function scanSingleDocumentAndApply(docId) {
+      if (isReadOnlyView) {
+        notifyReadOnlyBlocked();
+        return;
+      }
+      if (aiGenerating) {
+        showToast('Gemini is already busy — wait a moment and try again.');
+        return;
+      }
+      const doc = findDocumentById(docId);
+      if (!doc) return;
+      showToast(`Loading "${doc.file_name}" for Gemini scan...`);
+      try {
+        const att = await buildAiAttachmentFromDoc(doc);
+        pendingAiAttachments = [att];
+        renderAiAttachTray();
+        closeVaultModal();
+        openAiDrawer();
+        runAutoExtractTicketsFromAttachments();
+      } catch (err) {
+        showAiDocError(err && err.message ? err.message : ('Could not scan document: ' + err));
+      }
+    }
+
+    async function scanFolderDocumentsAndApply(scope = 'mine') {
+      if (isReadOnlyView) {
+        notifyReadOnlyBlocked();
+        return;
+      }
+      if (aiGenerating) {
+        showToast('Gemini is already busy — wait a moment and try again.');
+        return;
+      }
+      const pool = (scope === 'all' ? (groupDocuments.length ? groupDocuments : userDocuments) : userDocuments)
+        .filter(d => d && (!d.localOnly || d.cachedText || docBlobCache[String(d.id)]));
+      if (!pool.length) {
+        showToast('No scannable documents found in this folder yet.');
+        return;
+      }
+      const batch = pool.slice(0, 10);
+      if (pool.length > 10) {
+        showToast(`Scanning the 10 most recent documents (${pool.length} total in folder)...`);
+      } else {
+        showToast(`Loading ${batch.length} document(s) for Gemini scan...`);
+      }
+
+      const loaded = [];
+      for (const doc of batch) {
+        try {
+          loaded.push(await buildAiAttachmentFromDoc(doc));
+        } catch (err) {}
+      }
+      if (!loaded.length) {
+        showAiDocError('Could not load document contents from storage. Try re-uploading or click Open ↗ first.');
+        return;
+      }
+      pendingAiAttachments = loaded;
+      renderAiAttachTray();
+      closeVaultModal();
+      openAiDrawer();
+      runAutoExtractTicketsFromAttachments();
     }
 
     async function downloadDocumentById(docId) {
@@ -9622,6 +9756,51 @@ Quotation Requirements:
       return summary;
     }
 
+    function findPassengerMatch(passengers, query) {
+      if (!Array.isArray(passengers) || !passengers.length || !query) return null;
+      const qRaw = String(query).trim().toLowerCase();
+      if (!qRaw) return null;
+
+      const exact = passengers.find(p =>
+        String(p.id || '').trim().toLowerCase() === qRaw ||
+        String(p.name || '').trim().toLowerCase() === qRaw
+      );
+      if (exact) return exact;
+
+      const toks = str => String(str || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t.length >= 2);
+      const qToks = toks(qRaw);
+      if (qToks.length) {
+        let bestScore = 0;
+        let bestMatches = [];
+        for (const p of passengers) {
+          const pToks = toks(p.name);
+          if (!pToks.length) continue;
+          let score = 0;
+          for (const qt of qToks) {
+            let tokBest = 0;
+            for (const pt of pToks) {
+              if (pt === qt) tokBest = Math.max(tokBest, 3);
+              else if ((pt.length >= 3 && qt.startsWith(pt)) || (qt.length >= 3 && pt.startsWith(qt))) tokBest = Math.max(tokBest, 2);
+            }
+            score += tokBest;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            bestMatches = [p];
+          } else if (score > 0 && score === bestScore) {
+            bestMatches.push(p);
+          }
+        }
+        if (bestScore > 0 && bestMatches.length === 1) return bestMatches[0];
+      }
+
+      const subMatches = passengers.filter(p => {
+        const pn = String(p.name || '').trim().toLowerCase();
+        return pn.length >= 3 && (pn.includes(qRaw) || qRaw.includes(pn));
+      });
+      return subMatches.length === 1 ? subMatches[0] : null;
+    }
+
     async function executeAiTool(name, args) {
       const a = (args && typeof args === 'object') ? args : {};
       const s = appState.settings;
@@ -9797,8 +9976,7 @@ Quotation Requirements:
       }
 
       if (name === 'update_passenger') {
-        const curr = String(a.currentName || '').trim().toLowerCase();
-        const pax = (s.passengers || []).find(p => String(p.name || '').toLowerCase() === curr || String(p.id || '').toLowerCase() === curr);
+        const pax = findPassengerMatch(s.passengers || [], a.currentName);
         if (!pax) return { error: `Passenger '${a.currentName}' not found.` };
         const adminCanEdit = isAdminUser();
         const blockedFields = [];
@@ -10225,7 +10403,9 @@ Quotation Requirements:
     function buildAiSystemPrompt() {
       const s = appState.settings;
       const rowIndex = appState.rows.map(r => `- ${r.id}: ${r.date} (${r.start}-${r.end}) | ${r.leg} | ${r.fromLocation} -> ${r.toLocation} | ${r.bookingStatus}`).join('\n');
-      const paxNames = (s.passengers || []).map(p => `${p.name} (${p.type})`).join(', ');
+      const paxRosterLines = (s.passengers || []).map(p =>
+        `- ${p.id}: ${p.name} (${p.type || 'Adult'}) | ticket=${!!p.ticket} | passport=${!!p.passport} (exp: ${p.passportExpiry || 'unset'}) | visa=${!!p.visa} (exp: ${p.visaExpiry || 'unset'})`
+      ).join('\n');
       const skipLines = (appState.skipKeep || []).map(sk => `- ${sk.title}: SKIP ${sk.skip} KEEP ${sk.keep}`).join('\n');
       const chkIndex = (appState.masterChecklist || []).slice(0, 19).map(c => `${c.id}: ${c.title}`).join('; ');
 
@@ -10245,10 +10425,12 @@ ${adminRoleNote}
 ${voiceNote}
 ALWAYS call the provided tools to read live numbers, conflicts, group comparisons, or to update trip state. NEVER guess numbers or pretend to make an edit without calling the tool.
 IN-PAGE NAVIGATION: Whenever the user says "show me that data in the webpage", "show me", "open that", "take me there", "where is that", or asks to inspect a specific tab, section, night audit, budget breakdown, map leg, itinerary row, 4x4 operator, checklist item, or documents folder, ALWAYS call navigate_portal_view to switch the page directly to that view and highlight it visually on screen!
+PASSPORT & VISA EXTRACTION: Whenever the user attaches passport images/PDFs or eVisas in Admin/Edit Mode, ALWAYS read EVERY attached passport/visa carefully, extract the holder's full name and exact Date of Expiry (YYYY-MM-DD, cross-checking MRZ lines at the bottom of the passport page), match against the Passengers Roster below (by exact id like pax-1 or full name), and IMMEDIATELY call update_passenger for ALL visible holders in parallel (setting passport=true & passportExpiry=YYYY-MM-DD for passports, or visa=true & visaExpiry=YYYY-MM-DD for visas).
 TICKET / CONFIRMATION EXTRACTION: When the user uploads or pastes flight tickets, e-tickets, screenshots, or confirmation emails in Edit Mode, ALWAYS extract ALL visible traveler names, origin/destination IATA airport codes, outboundDepart, jroArrival, jroDeparture, returnArrive (all as YYYY-MM-DDTHH:MM), outboundFlightMeta, returnFlightMeta, and total fare, then call apply_ticket_itinerary. Calling apply_ticket_itinerary automatically cascades tripStart, tripEnd, 4x4 airport buffers, route leg date ranges, itinerary row dates, and the traveler roster.
 If the user asks for an impossible or destructive out-of-scope action (such as deleting the entire itinerary or booking real external flights), refuse clearly and do NOT call mutation tools.
 
-Passengers in viewed plan: ${paxNames}
+Passengers Roster in viewed plan:
+${paxRosterLines}
 
 Live Itinerary Row Index:
 ${rowIndex}
@@ -10363,7 +10545,7 @@ Checklist IDs: ${chkIndex}`;
       const atts = pendingAiAttachments.slice();
       if (!rawText && atts.length === 0) return;
 
-      const userText = rawText || `Analyze the attached document(s) (${atts.map(a => a.name).join(', ')}). If they contain flight tickets or confirmations, extract all travel/flight dates, airports, fare, and traveler names and call apply_ticket_itinerary to update my plan; otherwise summarize the document.`;
+      const userText = rawText || SMART_DOC_EXTRACT_PROMPT;
       if (input && overrideText === undefined) {
         input.value = '';
         autoGrowAiInput(input);
@@ -10422,7 +10604,7 @@ Checklist IDs: ${chkIndex}`;
 
       try {
         const systemPrompt = buildAiSystemPrompt();
-        for (let round = 0; round < 4; round++) {
+        for (let round = 0; round < 10; round++) {
           const gemRes = await invokeGeminiTurn(systemPrompt, contents, activeTools, aiAbortController.signal);
           if (Array.isArray(gemRes.groundingSources) && gemRes.groundingSources.length) {
             groundingSources = gemRes.groundingSources;
