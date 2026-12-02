@@ -570,6 +570,32 @@
       user-select: all;
       word-break: break-all;
     }
+    .mono-chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--secondary);
+      text-decoration: none;
+      cursor: pointer;
+      user-select: text;
+      transition: background var(--dur-micro), border-color var(--dur-micro), color var(--dur-micro);
+    }
+    .mono-chip-link:hover {
+      background: #e8f1f4;
+      border-color: var(--secondary);
+      color: #163b48;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .inline-ext-link {
+      color: var(--secondary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      word-break: break-word;
+    }
+    .inline-ext-link:hover {
+      color: #163b48;
+    }
 
     /* Filter Chips & Tags */
     .filter-row {
@@ -2013,12 +2039,12 @@
             <p id="route-banner-desc">Click any leg row below to inspect its exact or approximate bush zone on Terrain/Satellite maps.</p>
           </div>
           <div class="route-url-box">
-            <span class="mono-chip" id="gmaps-route-text">--</span>
-            <button type="button" class="btn btn-primary btn-sm" onclick="copyMapRoute(this)">
+            <a class="mono-chip mono-chip-link ro-allow" id="gmaps-route-text" href="#" target="_blank" rel="noopener noreferrer">--</a>
+            <button type="button" class="btn btn-primary btn-sm ro-allow" onclick="copyMapRoute(this)">
               <i data-lucide="copy" aria-hidden="true"></i>
               <span>Copy Route URL</span>
             </button>
-            <a id="gmaps-route-open" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Google Maps</a>
+            <a id="gmaps-route-open" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm ro-allow">Open Google Maps</a>
           </div>
         </div>
 
@@ -4130,6 +4156,34 @@
         .replace(/'/g, '&#39;');
     }
 
+    function normalizeHref(raw) {
+      const s = String(raw == null ? '' : raw).trim();
+      if (!s) return '';
+      if (/^(javascript|data|vbscript):/i.test(s)) return '';
+      if (/^https?:\/\//i.test(s)) return s;
+      if (s.startsWith('//')) return 'https:' + s;
+      return 'https://' + s.replace(/^\/+/, '');
+    }
+
+    function linkifyHtml(str, opts = {}) {
+      const stopAttr = opts && opts.stopProp ? ' onclick="event.stopPropagation()"' : '';
+      const escaped = escapeHtml(str);
+      const urlRe = /(^|[\s(>\[])((?:https?:\/\/|www\.)[^\s<)"'\]]+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|org|net|io|co\.tz|co|tz|gov|edu|app|gl|travel|info|biz)(?:\/[^\s<)"'\]]*)?)/gi;
+      return escaped.replace(urlRe, (full, prefix, rawUrl) => {
+        let clean = rawUrl;
+        let trail = '';
+        const trailMatch = clean.match(/([.,;:!?)]+)$/);
+        if (trailMatch) {
+          clean = clean.slice(0, -trailMatch[1].length);
+          trail = trailMatch[1];
+        }
+        const rawUnescaped = clean.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+        const href = normalizeHref(rawUnescaped);
+        if (!href) return full;
+        return `${prefix}<a class="inline-ext-link ro-allow" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"${stopAttr}>${clean}</a>${trail}`;
+      });
+    }
+
     function formatMoney(num) {
       const sym = (appState && appState.settings && appState.settings.currency) ? appState.settings.currency : '$';
       const rounded = Math.round(Number(num) || 0);
@@ -4849,8 +4903,11 @@
         <div class="figure-card"><span class="figure-label">Group &amp; Rooming</span><span class="figure-value">${s.adults + s.kids} Pax</span><span class="figure-sub">${s.rooms} rooms/tents + ${s.guides} guide</span></div>
       `;
 
-      document.getElementById('gmaps-route-text').textContent = (s.masterMapUrl || '').replace(/^https?:\/\//, '') || 'Set URL in Settings';
-      document.getElementById('gmaps-route-open').href = s.masterMapUrl || '#';
+      const mapHref = normalizeHref(s.masterMapUrl) || '#';
+      const routeTextEl = document.getElementById('gmaps-route-text');
+      routeTextEl.textContent = (s.masterMapUrl || '').replace(/^https?:\/\//, '') || 'Set URL in Settings';
+      routeTextEl.href = mapHref;
+      document.getElementById('gmaps-route-open').href = mapHref;
       document.getElementById('route-source-meta').textContent = `${s.versionLabel} · ${legs.length} Soft-Coded Legs`;
 
       renderRouteTable();
@@ -4989,17 +5046,17 @@
         const badgeCls = item.modeTag === 'base' ? 'tag-green' : (item.modeTag === 'wildlife' ? 'tag-gold' : 'tag-slate');
         const nightsTxt = item.nightsCount > 0 ? `${item.nightsCount} Night${item.nightsCount > 1 ? 's' : ''} (${item.dateRange})` : `Departure (${item.dateRange})`;
         const linksHtml = Array.isArray(item.accommLinks) && item.accommLinks.length
-          ? `<div class="accomm-links">${item.accommLinks.map(lk => `<a class="accomm-link-chip" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(lk.name)} ↗</a>`).join('')}</div>`
+          ? `<div class="accomm-links">${item.accommLinks.map(lk => `<a class="accomm-link-chip ro-allow" href="${escapeHtml(normalizeHref(lk.url) || '#')}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${escapeHtml(lk.name)} ↗</a>`).join('')}</div>`
           : '';
         html += `<tr class="is-clickable" data-leg-idx="${idx}" onclick="openLegMapModal(${idx})" title="Click for map · Right-click for Gemini accommodation search">
           <td class="td-leg">${escapeHtml(item.leg)}</td>
           <td><strong>${escapeHtml(item.dest)}</strong><br><span class="dossier-meta">${escapeHtml(item.geo.precision)}</span></td>
           <td class="td-num">${escapeHtml(nightsTxt)}</td>
           <td class="td-num">${item.miles} mi (${item.km} km)<br>${escapeHtml(item.driveHoursLabel)}</td>
-          <td>${escapeHtml(item.road)}</td>
-          <td>${escapeHtml(item.activity)}</td>
+          <td>${linkifyHtml(item.road, { stopProp: true })}</td>
+          <td>${linkifyHtml(item.activity, { stopProp: true })}</td>
           <td><button type="button" class="tag ${badgeCls} mode-info-btn ro-allow" onclick="event.stopPropagation(); openModeInfoModal(${idx})" title="Tap to see what '${escapeHtml(item.mode)}' means"><span>${escapeHtml(item.mode)}</span><span aria-hidden="true" style="opacity:0.75;">ⓘ</span></button></td>
-          <td>${escapeHtml(item.accomm)}${linksHtml}</td>
+          <td>${linkifyHtml(item.accomm, { stopProp: true })}${linksHtml}</td>
           <td><button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); openLegMapModal(${idx})">Map</button></td>
         </tr>`;
       });
@@ -5011,8 +5068,8 @@
       el.innerHTML = appState.skipKeep.map(card => `
         <div class="skip-keep-card">
           <h4>${escapeHtml(card.title)}</h4>
-          <div class="rule-line"><span class="tag tag-red">SKIP</span><span>${escapeHtml(card.skip)}</span></div>
-          <div class="rule-line"><span class="tag tag-green">KEEP</span><span>${escapeHtml(card.keep)}</span></div>
+          <div class="rule-line"><span class="tag tag-red">SKIP</span><span>${linkifyHtml(card.skip)}</span></div>
+          <div class="rule-line"><span class="tag tag-green">KEEP</span><span>${linkifyHtml(card.keep)}</span></div>
         </div>
       `).join('');
     }
@@ -5040,7 +5097,7 @@
         <p><strong>Outbound (${escapeHtml(s.originAirport)} → ${escapeHtml(s.destAirport)}):</strong><br>
         Depart: ${escapeHtml(formatDateTimeHuman(s.outboundDepart))}<br>
         Arrive: ${escapeHtml(formatDateTimeHuman(s.jroArrival))}<br>
-        Carrier / Stops: ${escapeHtml(s.outboundFlightMeta)}</p>
+        Carrier / Stops: ${linkifyHtml(s.outboundFlightMeta)}</p>
         <p style="margin-bottom:0;"><strong>Vehicle Handover Rule:</strong> 4x4 pickup is set to <strong>${escapeHtml(formatDateTimeHuman(s.vehPickup))}</strong>, giving at least <strong>${s.arrivalClearanceMins} minutes</strong> for visas (${formatMoney(s.visaPerPerson)}/pp), customs, and overnight rest.</p>
       `;
 
@@ -5048,7 +5105,7 @@
         <p><strong>Return (${escapeHtml(s.destAirport)} → ${escapeHtml(s.originAirport)}):</strong><br>
         Depart ${escapeHtml(s.destAirport)}: ${escapeHtml(formatDateTimeHuman(s.jroDeparture))}<br>
         Arrive ${escapeHtml(s.originAirport)}: ${escapeHtml(formatDateTimeHuman(s.returnArrive))}<br>
-        Carrier / Stops: ${escapeHtml(s.returnFlightMeta)}</p>
+        Carrier / Stops: ${linkifyHtml(s.returnFlightMeta)}</p>
         <p style="margin-bottom:0;"><strong>Drop-off Protocol:</strong> 4x4 return is set to <strong>${escapeHtml(formatDateTimeHuman(s.vehReturn))}</strong>, leaving at least <strong>${s.departureBufferMins} minutes</strong> check-in margin after Arusha day-use showers &amp; repacking.</p>
       `;
 
@@ -5074,11 +5131,15 @@
       document.getElementById('operators-table-body').innerHTML = appState.operators.map((op, i) => {
         const selected = s.selectedOperatorId === op.id;
         const rate = Number(op.dailyRate) || 0;
+        const opHref = normalizeHref(op.domain);
+        const websiteHtml = opHref
+          ? `<a class="mono-chip mono-chip-link ro-allow" href="${escapeHtml(opHref)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(op.name)} website">${escapeHtml(op.domain)} <span aria-hidden="true">↗</span></a>`
+          : (op.domain ? `<span class="mono-chip">${escapeHtml(op.domain)}</span>` : '--');
         return `<tr>
           <td><input type="radio" name="selected-op" ${selected ? 'checked' : ''} onchange="selectOperator('${escapeHtml(op.id)}')" aria-label="Select ${escapeHtml(op.name)}"></td>
           <td><strong>${escapeHtml(op.name)}</strong></td>
-          <td>${escapeHtml(op.notes)}</td>
-          <td><span class="mono-chip">${escapeHtml(op.domain)}</span></td>
+          <td>${linkifyHtml(op.notes)}</td>
+          <td>${websiteHtml}</td>
           <td>
             <select class="select" onchange="updateOperatorStatus(${i}, this.value)">
               ${statuses.map(st => `<option value="${escapeHtml(st)}" ${op.status === st ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
@@ -5097,7 +5158,7 @@
         return `<div class="check-item ${checked ? 'is-done' : ''}">
           <label class="check-item-left">
             <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleVehicleCheck('${item.id}', this.checked)">
-            <span><span class="check-title">${escapeHtml(item.title)}</span><span class="check-desc">${escapeHtml(item.desc)}</span></span>
+            <span><span class="check-title">${escapeHtml(item.title)}</span><span class="check-desc">${linkifyHtml(item.desc, { stopProp: true })}</span></span>
           </label>
         </div>`;
       }).join('');
@@ -5527,7 +5588,7 @@ Quotation Requirements:
             <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleMasterCheck(${realIdx}, this.checked)">
             <span>
               <span class="check-title">${escapeHtml(item.title)}</span>
-              <span class="check-desc">${escapeHtml(item.desc)}</span>
+              <span class="check-desc">${linkifyHtml(item.desc, { stopProp: true })}</span>
               <span class="check-meta">
                 <span class="tag tag-slate">${escapeHtml(item.cat)}</span>
                 <span class="tag tag-gold">${escapeHtml(item.when)}</span>
@@ -7528,7 +7589,15 @@ Quotation Requirements:
         let s = escapeHtml(line);
         s = s.replace(/`([^`\n]+)`/g, (_, c) => `<code>${c}</code>`);
         s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, lbl, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${lbl}</a>`);
-        s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)]+)/g, (_, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+        s = s.replace(/(^|[\s(>\[])((?:https?:\/\/|www\.)[^\s<)"'\]]+)/gi, (_, pre, rawUrl) => {
+          let clean = rawUrl;
+          let trail = '';
+          const tm = clean.match(/([.,;:!?)]+)$/);
+          if (tm) { clean = clean.slice(0, -tm[1].length); trail = tm[1]; }
+          const href = normalizeHref(clean.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"'));
+          if (!href) return _ ;
+          return `${pre}<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${clean}</a>${trail}`;
+        });
         s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
         s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
         return s;
