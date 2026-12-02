@@ -1,0 +1,7 @@
+# Ignore all private local files, SQL guest lists, notes, and backups by default
+*
+
+# Publish only the locked production entry file
+!.gitignore
+!.nojekyll
+!index.html
