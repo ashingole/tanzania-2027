@@ -3441,6 +3441,70 @@
     let popOutWin = null;
     const mapChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(MAP_CHANNEL_NAME) : null;
 
+    const VALID_PORTAL_TABS = new Set(['route', 'flight', 'vehicle', 'engine', 'checklist', 'settings', 'mydocs', 'alldocs']);
+    const ACTIVE_TAB_SESSION_KEY = 'tz2027_active_tab_v1';
+    const SCROLL_Y_SESSION_KEY = 'tz2027_scroll_y_v1';
+    let scrollRestoredOnce = false;
+
+    function isOAuthCallbackInUrl() {
+      const h = window.location.hash || '';
+      const s = window.location.search || '';
+      return h.includes('access_token=') || h.includes('error=') || h.includes('error_description=') || s.includes('code=') || s.includes('error=');
+    }
+
+    function getSavedActiveTab() {
+      try {
+        const qp = new URLSearchParams(window.location.search).get('tab');
+        if (qp && VALID_PORTAL_TABS.has(qp.trim())) {
+          sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY, qp.trim());
+          return qp.trim();
+        }
+        const ss = sessionStorage.getItem(ACTIVE_TAB_SESSION_KEY);
+        if (ss && VALID_PORTAL_TABS.has(ss.trim())) return ss.trim();
+      } catch (e) {}
+      return '';
+    }
+
+    function saveActiveTabLocation(tabId) {
+      if (!tabId || !VALID_PORTAL_TABS.has(tabId)) return;
+      try {
+        sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY, tabId);
+        if (!isOAuthCallbackInUrl()) {
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', tabId);
+          window.history.replaceState({}, '', url.toString());
+        }
+      } catch (e) {}
+    }
+
+    function restoreSavedScrollOnce() {
+      if (scrollRestoredOnce) return;
+      scrollRestoredOnce = true;
+      try {
+        const raw = sessionStorage.getItem(SCROLL_Y_SESSION_KEY);
+        const y = raw !== null ? Number(raw) : NaN;
+        if (!isNaN(y) && y > 0) {
+          const applyScroll = () => window.scrollTo(0, y);
+          if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(applyScroll));
+          } else {
+            applyScroll();
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('beforeunload', () => {
+        try {
+          sessionStorage.setItem(SCROLL_Y_SESSION_KEY, String(Math.round(window.scrollY || 0)));
+          if (appState && appState.activeTab && VALID_PORTAL_TABS.has(appState.activeTab)) {
+            sessionStorage.setItem(ACTIVE_TAB_SESSION_KEY, appState.activeTab);
+          }
+        } catch (e) {}
+      });
+    }
+
     function getInitialTabViewKey() {
       try {
         const qp = new URLSearchParams(window.location.search).get('view');
@@ -3882,6 +3946,8 @@
         isReadOnlyView = (data.user_id !== currentUser.id);
         activeViewOwnerName = data.display_name || data.email;
       }
+      const savedTab = getSavedActiveTab();
+      if (savedTab && appState) appState.activeTab = savedTab;
       renderPlanSwitcherUI();
     }
 
@@ -4885,7 +4951,9 @@
     // TAB SWITCHING & GLOBAL SHELL RENDERING
     // =========================================================================
     function switchTab(tabId) {
+      tabId = VALID_PORTAL_TABS.has(tabId) ? tabId : 'route';
       appState.activeTab = tabId;
+      saveActiveTabLocation(tabId);
       const tabs = ['route', 'flight', 'vehicle', 'engine', 'checklist', 'settings', 'mydocs', 'alldocs'];
       const s = appState.settings;
       const metaMap = {
@@ -10007,7 +10075,8 @@ Checklist IDs: ${chkIndex}`;
       renderDocumentsTabs();
       updateNotYetDoneBadges();
       updateAiModeBadge();
-      switchTab(appState.activeTab || 'route');
+      switchTab(getSavedActiveTab() || appState.activeTab || 'route');
+      restoreSavedScrollOnce();
       if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
 
