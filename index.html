@@ -2253,7 +2253,7 @@
               </div>
               <div class="field">
                 <label for="new-date">Date</label>
-                <input type="date" id="new-date" class="input" value="2027-06-28">
+                <input type="date" id="new-date" class="input" value="">
               </div>
               <div class="field">
                 <label for="new-start">Start</label>
@@ -3533,7 +3533,7 @@
         }
         return patched;
       });
-      return {
+      const merged = {
         activeTab: saved.activeTab || def.activeTab,
         routeFilter: saved.routeFilter || def.routeFilter,
         checklistCatFilter: saved.checklistCatFilter || def.checklistCatFilter,
@@ -3546,6 +3546,35 @@
         operators: Array.isArray(saved.operators) && saved.operators.length ? saved.operators : def.operators,
         skipKeep: Array.isArray(saved.skipKeep) && saved.skipKeep.length ? saved.skipKeep : def.skipKeep
       };
+
+      // Heal stale default tripStart/tripEnd/row dates whenever flight dates were updated
+      const flightsMoved =
+        mergedSettings.outboundDepart !== def.settings.outboundDepart ||
+        mergedSettings.jroArrival !== def.settings.jroArrival ||
+        mergedSettings.jroDeparture !== def.settings.jroDeparture ||
+        mergedSettings.returnArrive !== def.settings.returnArrive;
+      const startEndStillDefault =
+        mergedSettings.tripStart === def.settings.tripStart ||
+        mergedSettings.tripEnd === def.settings.tripEnd;
+      const rowsStillAtDefaultAnchor =
+        Array.isArray(merged.rows) &&
+        merged.rows.length > 0 &&
+        merged.rows[0].date === def.rows[0].date &&
+        mergedSettings.jroArrival &&
+        mergedSettings.jroArrival.slice(0, 10) !== def.rows[0].date;
+
+      if (flightsMoved && (startEndStillDefault || rowsStillAtDefaultAnchor)) {
+        syncAllTripDatesFromFlights(merged, {
+          preferFlightDates: startEndStillDefault,
+          shiftRows: rowsStillAtDefaultAnchor,
+          prevArrivalDate: def.rows[0].date,
+          adjustVehicle: rowsStillAtDefaultAnchor
+        });
+      } else {
+        recomputeRouteLegDateRanges(merged);
+      }
+
+      return merged;
     }
 
     // =========================================================================
@@ -4102,6 +4131,142 @@
       return out;
     }
 
+    function signedDateDiffDays(startStr, endStr) {
+      if (!startStr || !endStr) return 0;
+      const a = Date.parse(startStr + 'T00:00:00Z');
+      const b = Date.parse(endStr + 'T00:00:00Z');
+      if (isNaN(a) || isNaN(b)) return 0;
+      return Math.round((b - a) / 86400000);
+    }
+
+    function shiftIsoDate(isoDate, deltaDays) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}/.test(isoDate) || !deltaDays) return isoDate;
+      const d = new Date(isoDate.slice(0, 10) + 'T12:00:00Z');
+      if (isNaN(d.getTime())) return isoDate;
+      d.setUTCDate(d.getUTCDate() + deltaDays);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function formatLocalIsoMinute(ms) {
+      const d = new Date(ms);
+      if (isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function formatLegDateRange(startIso, endIso) {
+      if (!startIso) return '--';
+      if (!endIso || startIso === endIso) return formatShortDate(startIso);
+      const a = new Date(startIso + 'T12:00:00');
+      const b = new Date(endIso + 'T12:00:00');
+      if (isNaN(a.getTime()) || isNaN(b.getTime())) return `${startIso}–${endIso}`;
+      const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+      if (sameMonth) {
+        const m = a.toLocaleDateString('en-US', { month: 'short' });
+        return `${m} ${a.getDate()}–${b.getDate()}`;
+      }
+      return `${formatShortDate(startIso)}–${formatShortDate(endIso)}`;
+    }
+
+    function recomputeRouteLegDateRanges(stateObj) {
+      if (!stateObj || !Array.isArray(stateObj.routeLegs)) return;
+      const rows = Array.isArray(stateObj.rows) ? stateObj.rows : [];
+      const s = stateObj.settings || {};
+      let cursorDate = (s.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(s.jroArrival))
+        ? s.jroArrival.slice(0, 10)
+        : (s.tripStart || '');
+
+      stateObj.routeLegs.forEach((leg, idx) => {
+        const matchingRows = rows
+          .filter(r => Number(r.legIndex) === idx && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')))
+          .map(r => r.date)
+          .sort();
+        if (matchingRows.length > 0) {
+          leg.dateRange = formatLegDateRange(matchingRows[0], matchingRows[matchingRows.length - 1]);
+          cursorDate = shiftIsoDate(matchingRows[matchingRows.length - 1], 1);
+        } else if (cursorDate) {
+          const n = Math.max(0, Number(leg.nightsCount) || 0);
+          const spanEnd = n > 1 ? shiftIsoDate(cursorDate, n - 1) : cursorDate;
+          leg.dateRange = formatLegDateRange(cursorDate, spanEnd);
+          cursorDate = shiftIsoDate(spanEnd, 1);
+        }
+      });
+    }
+
+    function syncAllTripDatesFromFlights(stateObj, opts = {}) {
+      if (!stateObj || !stateObj.settings) return { shiftedDays: 0 };
+      const s = stateObj.settings;
+      const preferFlight = opts.preferFlightDates !== false;
+
+      if (preferFlight) {
+        const outDate = (s.outboundDepart && /^\d{4}-\d{2}-\d{2}/.test(s.outboundDepart)) ? s.outboundDepart.slice(0, 10) : '';
+        const arrDate = (s.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(s.jroArrival)) ? s.jroArrival.slice(0, 10) : '';
+        const depDate = (s.jroDeparture && /^\d{4}-\d{2}-\d{2}/.test(s.jroDeparture)) ? s.jroDeparture.slice(0, 10) : '';
+        const retDate = (s.returnArrive && /^\d{4}-\d{2}-\d{2}/.test(s.returnArrive)) ? s.returnArrive.slice(0, 10) : '';
+
+        if (outDate && arrDate) s.tripStart = outDate <= arrDate ? outDate : arrDate;
+        else if (outDate || arrDate) s.tripStart = outDate || arrDate;
+
+        if (retDate && depDate) s.tripEnd = retDate >= depDate ? retDate : depDate;
+        else if (retDate || depDate) s.tripEnd = retDate || depDate;
+      }
+
+      const newArrDate = (s.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(s.jroArrival))
+        ? s.jroArrival.slice(0, 10)
+        : (s.tripStart || '');
+      const firstRow = Array.isArray(stateObj.rows) && stateObj.rows.length ? stateObj.rows[0] : null;
+      const oldAnchor = opts.prevArrivalDate || (firstRow && firstRow.date) || '';
+      const deltaDays = (oldAnchor && newArrDate) ? signedDateDiffDays(oldAnchor, newArrDate) : 0;
+
+      if (opts.shiftRows && deltaDays !== 0 && Array.isArray(stateObj.rows)) {
+        stateObj.rows.forEach(r => {
+          if (r && r.date) r.date = shiftIsoDate(r.date, deltaDays);
+        });
+        if (s.vehPickup && /^\d{4}-\d{2}-\d{2}/.test(s.vehPickup)) {
+          const tPart = s.vehPickup.slice(10) || 'T08:00';
+          s.vehPickup = shiftIsoDate(s.vehPickup.slice(0, 10), deltaDays) + tPart;
+        }
+        if (s.vehReturn && /^\d{4}-\d{2}-\d{2}/.test(s.vehReturn)) {
+          const tPart = s.vehReturn.slice(10) || 'T17:30';
+          s.vehReturn = shiftIsoDate(s.vehReturn.slice(0, 10), deltaDays) + tPart;
+        }
+      }
+
+      // Ensure first arrival row never starts before flight landing time
+      if (firstRow && s.jroArrival && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s.jroArrival) && firstRow.date === s.jroArrival.slice(0, 10)) {
+        const arrTime = s.jroArrival.slice(11, 16);
+        if (firstRow.start && firstRow.start < arrTime) {
+          firstRow.start = arrTime;
+          if (!firstRow.end || firstRow.end <= firstRow.start) {
+            const arrMs = Date.parse(s.jroArrival);
+            if (!isNaN(arrMs)) firstRow.end = formatLocalIsoMinute(arrMs + 60 * 60000).slice(11, 16);
+          }
+        }
+      }
+
+      if (opts.adjustVehicle !== false) {
+        const arrMs = Date.parse(s.jroArrival);
+        const depMs = Date.parse(s.jroDeparture);
+        const arrBufMs = (Number(s.arrivalClearanceMins) || 90) * 60000;
+        const depBufMs = (Number(s.departureBufferMins) || 180) * 60000;
+        if (!isNaN(arrMs)) {
+          const pickMs = Date.parse(s.vehPickup);
+          if (isNaN(pickMs) || pickMs < arrMs + arrBufMs) {
+            s.vehPickup = formatLocalIsoMinute(arrMs + arrBufMs);
+          }
+        }
+        if (!isNaN(depMs)) {
+          const retMs = Date.parse(s.vehReturn);
+          if (isNaN(retMs) || retMs > depMs - depBufMs) {
+            s.vehReturn = formatLocalIsoMinute(depMs - depBufMs);
+          }
+        }
+      }
+
+      recomputeRouteLegDateRanges(stateObj);
+      return { shiftedDays: deltaDays };
+    }
+
     function getSelectedOperator() {
       const s = appState.settings;
       return appState.operators.find(o => o.id === s.selectedOperatorId) || appState.operators[0] || null;
@@ -4617,6 +4782,10 @@ Quotation Requirements:
       const sel = document.getElementById('new-leg-idx');
       if (sel) {
         sel.innerHTML = appState.routeLegs.map((l, idx) => `<option value="${idx}">${escapeHtml(l.leg)}: ${escapeHtml(l.dest.slice(0,26))}</option>`).join('');
+      }
+      const nd = document.getElementById('new-date');
+      if (nd && !nd.value && appState && appState.settings) {
+        nd.value = appState.settings.tripEnd || appState.settings.tripStart || '';
       }
       renderEngineTable();
     }
@@ -5153,6 +5322,13 @@ Quotation Requirements:
       const getV = id => document.getElementById(id).value;
       const getC = id => document.getElementById(id).checked;
 
+      const prevTripStart = s.tripStart;
+      const prevTripEnd = s.tripEnd;
+      const prevOut = s.outboundDepart;
+      const prevArr = s.jroArrival;
+      const prevDep = s.jroDeparture;
+      const prevRet = s.returnArrive;
+
       s.tripTitle = getV('set-title') || 'Expedition';
       s.versionLabel = getV('set-version') || 'Ver-4';
       s.subtitle = getV('set-subtitle') || '';
@@ -5192,12 +5368,30 @@ Quotation Requirements:
       s.gameDriveKmPerDay = Math.max(0, Number(getV('set-fuel-game-km-day')) || 0);
       s.includeFuelInCap = getC('set-inc-fuel');
 
+      const flightsChanged = (s.outboundDepart !== prevOut) || (s.jroArrival !== prevArr) || (s.jroDeparture !== prevDep) || (s.returnArrive !== prevRet);
+      const startEndManuallyEdited = (s.tripStart !== prevTripStart) || (s.tripEnd !== prevTripEnd);
+      if (flightsChanged && !startEndManuallyEdited) {
+        syncAllTripDatesFromFlights(appState, {
+          preferFlightDates: true,
+          shiftRows: s.jroArrival !== prevArr,
+          prevArrivalDate: prevArr ? prevArr.slice(0, 10) : '',
+          adjustVehicle: true
+        });
+        document.getElementById('set-trip-start').value = s.tripStart || '';
+        document.getElementById('set-trip-end').value = s.tripEnd || '';
+        document.getElementById('set-veh-pick').value = s.vehPickup || '';
+        document.getElementById('set-veh-ret').value = s.vehReturn || '';
+      } else {
+        recomputeRouteLegDateRanges(appState);
+      }
+
       updateSettingsFuelSummary();
       renderChromeAndHeader();
+      renderPlanSwitcherUI();
       renderRouteTab();
       renderFlightTab();
       renderVehicleTab();
-      renderValidationAndSummary();
+      renderEngineTable();
       savePersistedState(true);
     }
 
@@ -8175,7 +8369,7 @@ Quotation Requirements:
       },
       {
         name: 'update_settings',
-        description: 'Update global trip settings on your own plan such as maxBudget, tripStart, tripEnd, outboundDepart, jroArrival, jroDeparture, originAirport, destAirport, vehPickup, vehReturn, includeFlightsInCap, includeVisasInCap, includeFuelInCap, syncOperatorRate, maxDailyDriveHours, fuelPriceTzs, flightBookingStatus, or rooms.',
+        description: 'Update global trip settings on your own plan such as maxBudget, tripStart, tripEnd, outboundDepart, jroArrival, jroDeparture, returnArrive, outboundFlightMeta, returnFlightMeta, originAirport, destAirport, vehPickup, vehReturn, includeFlightsInCap, includeVisasInCap, includeFuelInCap, syncOperatorRate, maxDailyDriveHours, fuelPriceTzs, flightBookingStatus, or rooms.',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -8186,6 +8380,9 @@ Quotation Requirements:
             outboundDepart: { type: 'STRING', description: 'Outbound flight departure local datetime YYYY-MM-DDTHH:MM' },
             jroArrival: { type: 'STRING', description: 'Arrival at destination airport local datetime YYYY-MM-DDTHH:MM' },
             jroDeparture: { type: 'STRING', description: 'Return flight departure local datetime YYYY-MM-DDTHH:MM' },
+            returnArrive: { type: 'STRING', description: 'Return arrival at home airport local datetime YYYY-MM-DDTHH:MM' },
+            outboundFlightMeta: { type: 'STRING', description: 'Carrier, flight numbers & layover summary for outbound leg' },
+            returnFlightMeta: { type: 'STRING', description: 'Carrier, flight numbers & layover summary for return leg' },
             vehPickup: { type: 'STRING', description: '4x4 pickup local datetime YYYY-MM-DDTHH:MM' },
             vehReturn: { type: 'STRING', description: '4x4 return local datetime YYYY-MM-DDTHH:MM' },
             maxBudget: { type: 'NUMBER', description: 'Target maximum budget cap in USD' },
@@ -8320,6 +8517,9 @@ Quotation Requirements:
             outboundDepart: { type: 'STRING', description: 'Outbound flight departure YYYY-MM-DDTHH:MM' },
             jroArrival: { type: 'STRING', description: 'Destination arrival YYYY-MM-DDTHH:MM' },
             jroDeparture: { type: 'STRING', description: 'Destination return flight departure YYYY-MM-DDTHH:MM' },
+            returnArrive: { type: 'STRING', description: 'Return arrival at home airport YYYY-MM-DDTHH:MM' },
+            outboundFlightMeta: { type: 'STRING', description: 'Outbound airline, flight numbers & layovers' },
+            returnFlightMeta: { type: 'STRING', description: 'Return airline, flight numbers & layovers' },
             flightTotalCost: { type: 'NUMBER', description: 'Total ticket fare cost in USD if shown' },
             flightBookingStatus: { type: 'STRING', enum: ['Unbooked Benchmark', 'Tracking / Hold', 'Booked & Confirmed'] },
             autoAdjustVehicleWindow: { type: 'BOOLEAN', description: 'If true (default), shifts vehPickup/vehReturn if needed to satisfy airport clearance & check-in buffers' },
@@ -8427,9 +8627,11 @@ Quotation Requirements:
       }
 
       if (name === 'update_settings') {
+        const prevArr = s.jroArrival;
         const allowed = [
           'tripStart', 'tripEnd', 'originAirport', 'destAirport',
-          'outboundDepart', 'jroArrival', 'jroDeparture', 'vehPickup', 'vehReturn',
+          'outboundDepart', 'jroArrival', 'jroDeparture', 'returnArrive',
+          'outboundFlightMeta', 'returnFlightMeta', 'vehPickup', 'vehReturn',
           'maxBudget', 'includeFlightsInCap', 'includeVisasInCap', 'includeFuelInCap',
           'syncOperatorRate', 'maxDailyDriveHours', 'fuelPriceTzs', 'fxTzsPerUsd',
           'fuelKmPerLiter', 'gameDriveKmPerDay', 'flightTotalCost', 'flightBookingStatus',
@@ -8442,12 +8644,22 @@ Quotation Requirements:
             updated[k] = a[k];
           }
         });
+        if (updated.outboundDepart || updated.jroArrival || updated.jroDeparture || updated.returnArrive || updated.tripStart || updated.tripEnd) {
+          syncAllTripDatesFromFlights(appState, {
+            preferFlightDates: !(updated.tripStart || updated.tripEnd),
+            shiftRows: !!(updated.jroArrival || updated.tripStart),
+            prevArrivalDate: prevArr ? prevArr.slice(0, 10) : '',
+            adjustVehicle: !(updated.vehPickup || updated.vehReturn)
+          });
+        }
         await savePersistedState(true);
         renderAll();
         const res = runValidationEngine();
         return {
           status: 'updated_and_synced',
           updatedFields: updated,
+          tripStart: s.tripStart,
+          tripEnd: s.tripEnd,
           maxBudget: res.maxBudget,
           activeSpend: Math.round(res.totalSpend * 100) / 100,
           remainingBudget: Math.round(res.remaining * 100) / 100,
@@ -8642,27 +8854,14 @@ Quotation Requirements:
       }
 
       if (name === 'apply_ticket_itinerary') {
-        const formatLocalIsoMinute = (ms) => {
-          const d = new Date(ms);
-          const pad = (n) => String(n).padStart(2, '0');
-          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        };
-
+        const prevArr = s.jroArrival;
         const updatedDates = {};
-        ['originAirport', 'destAirport', 'tripStart', 'tripEnd', 'outboundDepart', 'jroArrival', 'jroDeparture'].forEach(k => {
+        ['originAirport', 'destAirport', 'tripStart', 'tripEnd', 'outboundDepart', 'jroArrival', 'jroDeparture', 'returnArrive', 'outboundFlightMeta', 'returnFlightMeta'].forEach(k => {
           if (a[k] && String(a[k]).trim()) {
             s[k] = String(a[k]).trim();
             updatedDates[k] = s[k];
           }
         });
-        if (!updatedDates.tripStart && updatedDates.outboundDepart) {
-          s.tripStart = updatedDates.outboundDepart.slice(0, 10);
-          updatedDates.tripStart = s.tripStart;
-        }
-        if (!updatedDates.tripEnd && updatedDates.jroDeparture) {
-          s.tripEnd = updatedDates.jroDeparture.slice(0, 10);
-          updatedDates.tripEnd = s.tripEnd;
-        }
         if (a.flightTotalCost !== undefined && a.flightTotalCost !== null && !isNaN(Number(a.flightTotalCost))) {
           s.flightTotalCost = Math.max(0, Number(a.flightTotalCost));
           updatedDates.flightTotalCost = s.flightTotalCost;
@@ -8670,26 +8869,17 @@ Quotation Requirements:
         s.flightBookingStatus = a.flightBookingStatus || 'Booked & Confirmed';
         updatedDates.flightBookingStatus = s.flightBookingStatus;
 
-        if (a.autoAdjustVehicleWindow !== false) {
-          const arrMs = Date.parse(s.jroArrival);
-          const depMs = Date.parse(s.jroDeparture);
-          const arrBufMs = (Number(s.arrivalClearanceMins) || 90) * 60000;
-          const depBufMs = (Number(s.departureBufferMins) || 180) * 60000;
-          if (!isNaN(arrMs)) {
-            const pickMs = Date.parse(s.vehPickup);
-            if (isNaN(pickMs) || pickMs < arrMs + arrBufMs) {
-              s.vehPickup = formatLocalIsoMinute(arrMs + arrBufMs);
-              updatedDates.vehPickup = s.vehPickup;
-            }
-          }
-          if (!isNaN(depMs)) {
-            const retMs = Date.parse(s.vehReturn);
-            if (isNaN(retMs) || retMs > depMs - depBufMs) {
-              s.vehReturn = formatLocalIsoMinute(depMs - depBufMs);
-              updatedDates.vehReturn = s.vehReturn;
-            }
-          }
-        }
+        const syncRes = syncAllTripDatesFromFlights(appState, {
+          preferFlightDates: !(updatedDates.tripStart || updatedDates.tripEnd),
+          shiftRows: true,
+          prevArrivalDate: prevArr ? prevArr.slice(0, 10) : '',
+          adjustVehicle: a.autoAdjustVehicleWindow !== false
+        });
+        updatedDates.tripStart = s.tripStart;
+        updatedDates.tripEnd = s.tripEnd;
+        updatedDates.vehPickup = s.vehPickup;
+        updatedDates.vehReturn = s.vehReturn;
+        updatedDates.shiftedItineraryDays = syncRes.shiftedDays;
 
         const loadedTravelers = [];
         if (Array.isArray(a.travelers) && a.travelers.length) {
@@ -8762,7 +8952,7 @@ Quotation Requirements:
       return `You are the Gemini Expedition Copilot embedded inside "${s.tripTitle} — ${s.subtitle}".
 ${viewNote}
 ALWAYS call the provided tools to read live numbers, conflicts, group comparisons, or to update trip state. NEVER guess numbers or pretend to make an edit without calling the tool.
-TICKET / CONFIRMATION EXTRACTION: When the user uploads or pastes flight tickets, e-tickets, screenshots, or confirmation emails in Edit Mode, extract all visible traveler names, origin/destination IATA airport codes, departure/arrival dates & local times (YYYY-MM-DD / YYYY-MM-DDTHH:MM), and total fare if shown, then call apply_ticket_itinerary so travel dates, 4x4 airport buffers, and the traveler roster auto-update automatically (and report any remaining date conflicts with existing hotel rows if the trip dates shifted).
+TICKET / CONFIRMATION EXTRACTION: When the user uploads or pastes flight tickets, e-tickets, screenshots, or confirmation emails in Edit Mode, ALWAYS extract ALL visible traveler names, origin/destination IATA airport codes, outboundDepart, jroArrival, jroDeparture, returnArrive (all as YYYY-MM-DDTHH:MM), outboundFlightMeta, returnFlightMeta, and total fare, then call apply_ticket_itinerary. Calling apply_ticket_itinerary automatically cascades tripStart, tripEnd, 4x4 airport buffers, route leg date ranges, itinerary row dates, and the traveler roster.
 If the user asks for an impossible or destructive out-of-scope action (such as deleting the entire itinerary or booking real external flights), refuse clearly and do NOT call mutation tools.
 
 Passengers in viewed plan: ${paxNames}
