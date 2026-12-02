@@ -1539,6 +1539,50 @@
       border-color: var(--secondary);
       background: var(--secondary-soft);
     }
+    .doc-thumb-btn {
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container);
+      color: var(--secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      overflow: hidden;
+      cursor: pointer;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      transition: transform var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .doc-thumb-btn:hover {
+      border-color: var(--secondary);
+      transform: scale(1.03);
+    }
+    .doc-thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .doc-name-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--secondary);
+      cursor: pointer;
+      text-align: left;
+      word-break: break-word;
+    }
+    .doc-name-link:hover {
+      text-decoration: underline;
+    }
     .summary-audit-list {
       display: flex;
       flex-direction: column;
@@ -6511,7 +6555,38 @@ Quotation Requirements:
     let groupDocuments = [];
     let allDocsOwnerFilter = 'all';
     let pendingAiAttachments = [];
+    const docBlobCache = {};
+    const docThumbCache = {};
     const ALLOWED_THINKING_LEVELS = new Set(['', 'MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
+
+    function isImageDocument(doc) {
+      if (!doc) return false;
+      const mime = String(doc.mime_type || '').toLowerCase();
+      const name = String(doc.file_name || '').toLowerCase();
+      return mime.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(name);
+    }
+
+    function inferDocumentMimeType(doc) {
+      const name = String((doc && doc.file_name) || '').toLowerCase();
+      if (name.endsWith('.pdf')) return 'application/pdf';
+      if (name.endsWith('.png')) return 'image/png';
+      if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+      if (name.endsWith('.webp')) return 'image/webp';
+      if (name.endsWith('.gif')) return 'image/gif';
+      if (name.endsWith('.svg')) return 'image/svg+xml';
+      if (/\.(txt|eml|csv|md|json|log)$/i.test(name)) return 'text/plain;charset=utf-8';
+      return (doc && doc.mime_type) || 'application/octet-stream';
+    }
+
+    function getDocumentTypeLabel(doc) {
+      const name = String((doc && doc.file_name) || '').toLowerCase();
+      if (isImageDocument(doc)) return 'IMG';
+      if (name.endsWith('.pdf') || String((doc && doc.mime_type) || '').includes('pdf')) return 'PDF';
+      if (name.endsWith('.eml')) return 'EML';
+      if (name.endsWith('.csv')) return 'CSV';
+      if (name.endsWith('.json')) return 'JSON';
+      return 'DOC';
+    }
 
     // Voice recognition / audio recording state
     let aiListening = false;
@@ -7482,6 +7557,14 @@ Quotation Requirements:
           }
         }
 
+        try {
+          const typedBlob = new Blob([buf], { type: inferDocumentMimeType(savedRow) });
+          docBlobCache[String(savedRow.id)] = typedBlob;
+          if (isImageDocument(savedRow)) {
+            docThumbCache[String(savedRow.id)] = URL.createObjectURL(typedBlob);
+          }
+        } catch (e) {}
+
         userDocuments.unshift(savedRow);
         groupDocuments.unshift(savedRow);
         saveLocalVaultCache();
@@ -7554,11 +7637,23 @@ Quotation Requirements:
     function renderDocumentRowHtml(d, showOwnerBadge = false) {
       const mine = isMyDocument(d);
       const ownerInfo = getOwnerDisplayAndTheme(d);
-      const idAttr = escapeHtml(String(d.id));
+      const idStr = String(d.id);
+      const idAttr = escapeHtml(idStr);
       const sizeKb = Math.max(1, Math.round((d.file_size || 0) / 1024));
       const when = d.created_at ? new Date(d.created_at).toLocaleString() : 'Just now';
+      const typeLabel = getDocumentTypeLabel(d);
+      const isImg = isImageDocument(d);
+      const cachedThumb = isImg ? (docThumbCache[idStr] || '') : '';
+
+      const thumbInner = isImg
+        ? `<img class="doc-thumb-img" data-doc-thumb="${idAttr}" src="${cachedThumb ? escapeHtml(cachedThumb) : ''}" style="${cachedThumb ? '' : 'display:none;'}" onload="this.style.display='block'; var fb=this.nextElementSibling; if(fb) fb.style.display='none';" alt="${escapeHtml(d.file_name)}"><span data-doc-thumb-fallback="${idAttr}" style="${cachedThumb ? 'display:none;' : ''}">${typeLabel}</span>`
+        : `<span>${typeLabel}</span>`;
+
       const ownerPill = showOwnerBadge
-        ? `<span class="tag" style="background:${ownerInfo.theme.barStart}; color:${ownerInfo.theme.accentDark}; border:1px solid ${ownerInfo.theme.ring}; margin-left:6px;">${ownerInfo.theme.emoji} ${escapeHtml(ownerInfo.name)}${mine ? ' (You)' : ''}</span>`
+        ? `<span class="tag" style="background:${ownerInfo.theme.barStart}; color:${ownerInfo.theme.accentDark}; border:1px solid ${ownerInfo.theme.ring};">${ownerInfo.theme.emoji} ${escapeHtml(ownerInfo.name)}${mine ? ' (You)' : ''}</span>`
+        : '';
+      const staleLocalBadge = (d.localOnly && !docBlobCache[idStr] && !d.cachedText)
+        ? `<span class="tag tag-warn" title="Uploaded before Supabase Storage SQL ran — delete &amp; re-upload once to open anytime">Local Only (Re-upload)</span>`
         : '';
       const deleteControl = mine
         ? `<button type="button" class="btn btn-danger-ghost btn-sm ro-allow" data-doc-id="${idAttr}" onclick="deleteDocumentById(this.dataset.docId)">Delete</button>`
@@ -7566,22 +7661,116 @@ Quotation Requirements:
 
       return `
         <div class="vault-doc-row" style="${showOwnerBadge ? `border-left:4px solid ${ownerInfo.theme.accent};` : ''}">
+          <button type="button" class="doc-thumb-btn ro-allow" data-doc-id="${idAttr}" onclick="openDocumentInBrowser(this.dataset.docId)" title="Click to open ${escapeHtml(d.file_name)} in browser">
+            ${thumbInner}
+          </button>
           <div style="min-width:0; flex:1;">
-            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
-              <strong>${escapeHtml(d.file_name)}</strong>${ownerPill}
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+              <button type="button" class="doc-name-link ro-allow" data-doc-id="${idAttr}" onclick="openDocumentInBrowser(this.dataset.docId)" title="Open in browser">${escapeHtml(d.file_name)}</button>${ownerPill}${staleLocalBadge}
             </div>
             <div style="font-size:0.78rem; color:var(--on-surface-variant);">
-              Folder: <code>${escapeHtml((d.folder_name || 'private').slice(0, 14))}...</code> · ${sizeKb} KB · ${escapeHtml(when)}
+              ${typeLabel} · Folder: <code>${escapeHtml((d.folder_name || 'private').slice(0, 14))}...</code> · ${sizeKb} KB · ${escapeHtml(when)}
             </div>
             ${d.summary_excerpt ? `<div style="font-size:0.77rem; color:var(--on-surface-variant); margin-top:2px;">${escapeHtml(d.summary_excerpt)}</div>` : ''}
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="openDocumentInBrowser(this.dataset.docId)">Open ↗</button>
             <button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="attachDocumentByIdToChat(this.dataset.docId)">Ask Gemini</button>
-            ${!d.localOnly ? `<button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="downloadDocumentById(this.dataset.docId)">Download</button>` : ''}
+            <button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="downloadDocumentById(this.dataset.docId)">Download</button>
             ${deleteControl}
           </div>
         </div>
       `;
+    }
+
+    async function hydrateDocThumbnails(docs) {
+      if (!Array.isArray(docs) || !docs.length || !cloudConfig.enabled || !supabaseClient || !currentUser) return;
+      for (const d of docs) {
+        const idStr = String(d && d.id ? d.id : '');
+        if (!idStr || !isImageDocument(d) || docThumbCache[idStr] || d.localOnly) continue;
+        try {
+          let url = '';
+          const { data, error } = await supabaseClient.storage.from('traveler-documents').createSignedUrl(d.storage_path, 3600);
+          if (!error && data && data.signedUrl) {
+            url = data.signedUrl;
+          } else {
+            const blob = await fetchTypedDocumentBlob(d);
+            url = URL.createObjectURL(blob);
+          }
+          if (url) {
+            docThumbCache[idStr] = url;
+            document.querySelectorAll('img[data-doc-thumb]').forEach(img => {
+              if (img.getAttribute('data-doc-thumb') === idStr) {
+                img.src = url;
+                img.style.display = 'block';
+                const fb = img.nextElementSibling;
+                if (fb) fb.style.display = 'none';
+              }
+            });
+          }
+        } catch (e) {}
+      }
+    }
+
+    async function fetchTypedDocumentBlob(doc) {
+      if (!doc) throw new Error('Document not found.');
+      const idStr = String(doc.id);
+      const mime = inferDocumentMimeType(doc);
+      if (docBlobCache[idStr]) return docBlobCache[idStr];
+
+      if (!doc.localOnly && cloudConfig.enabled && supabaseClient && currentUser) {
+        const { data: rawBlob, error } = await supabaseClient.storage
+          .from('traveler-documents')
+          .download(doc.storage_path);
+        if (error) throw error;
+        const typedBlob = new Blob([rawBlob], { type: mime });
+        docBlobCache[idStr] = typedBlob;
+        return typedBlob;
+      }
+
+      if (doc.cachedText) {
+        const txtBlob = new Blob([doc.cachedText], { type: 'text/plain;charset=utf-8' });
+        docBlobCache[idStr] = txtBlob;
+        return txtBlob;
+      }
+
+      throw new Error(`"${doc.file_name}" was saved in an older browser session before Cloud Storage SQL ran. Click Delete and re-upload it once so it opens directly in your browser.`);
+    }
+
+    async function openDocumentInBrowser(docId) {
+      const doc = findDocumentById(docId);
+      if (!doc) return;
+      // Open tab synchronously before any await so browser popup blockers never block it
+      const tab = window.open('about:blank', '_blank');
+      if (tab && tab.document) {
+        try {
+          tab.document.title = `Opening ${doc.file_name}...`;
+          tab.document.body.innerHTML = `<div style="font-family:system-ui,sans-serif;padding:32px;color:#1e2022;">Loading <strong>${escapeHtml(doc.file_name)}</strong>...</div>`;
+        } catch (e) {}
+      }
+      try {
+        const typedBlob = await fetchTypedDocumentBlob(doc);
+        const objUrl = URL.createObjectURL(typedBlob);
+        if (isImageDocument(doc) && !docThumbCache[String(doc.id)]) {
+          docThumbCache[String(doc.id)] = objUrl;
+        }
+        if (tab && !tab.closed) {
+          tab.location.replace(objUrl);
+        } else {
+          const a = document.createElement('a');
+          a.href = objUrl;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }
+      } catch (err) {
+        if (tab && !tab.closed) {
+          try { tab.close(); } catch (e) {}
+        }
+        showAiDocError(err && err.message ? err.message : String(err));
+      }
     }
 
     function setAllDocsFilter(ownerKey) {
@@ -7626,6 +7815,8 @@ Quotation Requirements:
           allListEl.innerHTML = filtered.map(d => renderDocumentRowHtml(d, true)).join('');
         }
       }
+
+      hydrateDocThumbnails(allDocs);
     }
 
     function openVaultModal() {
@@ -7649,6 +7840,7 @@ Quotation Requirements:
         return;
       }
       listEl.innerHTML = userDocuments.map(d => renderDocumentRowHtml(d, false)).join('');
+      hydrateDocThumbnails(userDocuments);
     }
 
     async function attachDocumentByIdToChat(docId) {
@@ -7661,24 +7853,21 @@ Quotation Requirements:
       }
       let base64Data = '';
       let textContent = doc.cachedText || '';
-      if (!doc.localOnly && cloudConfig.enabled && supabaseClient && currentUser) {
-        try {
-          const { data: blob, error } = await supabaseClient.storage.from('traveler-documents').download(doc.storage_path);
-          if (error) throw error;
-          if (/text\/|rfc822|json|csv|markdown/i.test(doc.mime_type) || /\.(txt|eml|csv|md|json)$/i.test(doc.file_name)) {
-            textContent = await blob.text();
-          } else {
-            base64Data = await readFileAsBase64(blob);
-          }
-        } catch (err) {
-          showToast('Could not download file from document folder: ' + (err.message || err));
-          return;
+      try {
+        const blob = await fetchTypedDocumentBlob(doc);
+        if (/text\/|rfc822|json|csv|markdown/i.test(blob.type) || /\.(txt|eml|csv|md|json)$/i.test(doc.file_name)) {
+          textContent = await blob.text();
+        } else {
+          base64Data = await readFileAsBase64(blob);
         }
+      } catch (err) {
+        showAiDocError(err && err.message ? err.message : ('Could not load document: ' + err));
+        return;
       }
       pendingAiAttachments.push({
         docId: doc.id,
         name: doc.file_name,
-        mimeType: doc.mime_type,
+        mimeType: inferDocumentMimeType(doc),
         base64Data,
         textContent,
         content_sha256: doc.content_sha256,
@@ -7693,13 +7882,19 @@ Quotation Requirements:
 
     async function downloadDocumentById(docId) {
       const doc = findDocumentById(docId);
-      if (!doc || !supabaseClient || !currentUser || doc.localOnly) return;
+      if (!doc) return;
       try {
-        const { data, error } = await supabaseClient.storage.from('traveler-documents').createSignedUrl(doc.storage_path, 60);
-        if (error) throw error;
-        if (data && data.signedUrl) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+        const typedBlob = await fetchTypedDocumentBlob(doc);
+        const objUrl = URL.createObjectURL(typedBlob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = doc.file_name || 'document';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
       } catch (err) {
-        showToast('Could not open download link: ' + (err.message || err));
+        showAiDocError(err && err.message ? err.message : ('Could not download file: ' + err));
       }
     }
 
