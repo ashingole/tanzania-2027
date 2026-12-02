@@ -596,6 +596,55 @@
     .inline-ext-link:hover {
       color: #163b48;
     }
+    .admin-lock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--secondary);
+      background: #e8f1f4;
+      border: 1px solid #b6d1dc;
+      border-radius: 999px;
+      padding: 1px 6px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .admin-globals-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+      padding: var(--space-md);
+      border-radius: var(--rounded-md);
+      border: 1px solid #b6d1dc;
+      border-left: 5px solid var(--secondary);
+      background: #f0f7fa;
+      margin-bottom: var(--space-md);
+      font-size: 0.86rem;
+    }
+    .admin-globals-banner.is-admin {
+      border-color: var(--positive-border);
+      border-left-color: var(--positive);
+      background: var(--positive-bg);
+    }
+    .is-admin-locked-field {
+      background: var(--surface-container) !important;
+      color: var(--on-surface-variant) !important;
+      cursor: not-allowed !important;
+      opacity: 0.82;
+    }
+    .doc-validity-badge {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .doc-validity-badge.is-valid { background: var(--positive-bg); color: var(--positive); border: 1px solid var(--positive-border); }
+    .doc-validity-badge.is-warn { background: var(--error-bg); color: var(--error); border: 1px solid var(--error-border); }
 
     /* Filter Chips & Tags */
     .filter-row {
@@ -2488,6 +2537,16 @@
 
       <!-- TAB 06: SETTINGS & CLOUD SYNC -->
       <section id="panel-settings" class="tab-panel" aria-labelledby="nav-tab-settings">
+        <div id="admin-globals-banner" class="admin-globals-banner">
+          <div>
+            <strong id="admin-globals-title">🔒 Confirmed Global Variables (Admin Only)</strong>
+            <div id="admin-globals-desc" style="color:var(--on-surface-variant); margin-top:2px;">
+              Confirmed tickets, flight dates, airports, ticket fare, and traveler passport/visa validity dates are locked and managed by the Trip Admin.
+            </div>
+          </div>
+          <span class="tag tag-slate" id="admin-globals-role-pill">Traveler</span>
+        </div>
+
         <div class="card">
           <div class="section-bar">
             <div class="section-bar-left">
@@ -2499,8 +2558,8 @@
             <div class="field"><label for="set-title">Trip Title</label><input type="text" id="set-title" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-version">Version Label</label><input type="text" id="set-version" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-subtitle">Subtitle</label><input type="text" id="set-subtitle" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-origin">Origin Airport</label><input type="text" id="set-origin" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-dest">Destination Airport</label><input type="text" id="set-dest" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-origin">Origin Airport <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="text" id="set-origin" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-dest">Destination Airport <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="text" id="set-dest" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-map-url">Master Google Maps URL</label><input type="url" id="set-map-url" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-adults">Adults (Auto from Roster)</label><input type="number" id="set-adults" class="input" min="1" readonly style="background:var(--surface-container);"></div>
             <div class="field"><label for="set-kids">Children (Auto from Roster)</label><input type="number" id="set-kids" class="input" min="0" readonly style="background:var(--surface-container);"></div>
@@ -2515,24 +2574,26 @@
               <span class="dossier-pill">Travelers</span>
               <h3 class="section-title">Passenger Roster &amp; Per-Person Readiness</h3>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="addPassenger()">
+            <button type="button" id="add-passenger-btn" class="btn btn-primary btn-sm" onclick="addPassenger()">
               <i data-lucide="user-plus" aria-hidden="true"></i>
               <span>+ Add Passenger</span>
             </button>
           </div>
           <p style="margin:0 0 var(--space-sm); font-size:0.84rem; color:var(--on-surface-variant);">
-            Enter traveler names below. Headcount syncs automatically into per-person costs and inquiry emails, while missing checkboxes appear inside <strong>Not Yet Done</strong> by name.
+            Confirmed tickets, passenger list, and passport/visa validity dates (<span class="admin-lock-badge">🔒 Admin</span>) sync globally for all travelers. Anyone can update their own Vaccines &amp; Insurance checks.
           </p>
           <div class="table-wrap" style="margin-bottom:0;">
             <table>
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Passenger Name</th>
-                  <th>Type</th>
-                  <th>Ticket</th>
-                  <th>Passport 6+mo</th>
-                  <th>eVisa</th>
+                  <th>Passenger Name 🔒</th>
+                  <th>Type 🔒</th>
+                  <th>Ticket 🔒</th>
+                  <th>Passport 6+mo 🔒</th>
+                  <th>Passport Valid Until 🔒</th>
+                  <th>eVisa 🔒</th>
+                  <th>Visa Valid Until 🔒</th>
                   <th>Vaccines/Malaria</th>
                   <th>Insurance</th>
                   <th>Action</th>
@@ -2551,12 +2612,12 @@
             </div>
           </div>
           <div class="config-grid">
-            <div class="field"><label for="set-trip-start">Travel Start Date</label><input type="date" id="set-trip-start" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-trip-end">Travel End Date</label><input type="date" id="set-trip-end" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-out-dep">Outbound Departure</label><input type="datetime-local" id="set-out-dep" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-jro-arr">Destination Arrival</label><input type="datetime-local" id="set-jro-arr" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-jro-dep">Return Departure</label><input type="datetime-local" id="set-jro-dep" class="input" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-ret-arr">Home Return Arrival</label><input type="datetime-local" id="set-ret-arr" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-trip-start">Travel Start Date <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="date" id="set-trip-start" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-trip-end">Travel End Date <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="date" id="set-trip-end" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-out-dep">Outbound Departure <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="datetime-local" id="set-out-dep" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-jro-arr">Destination Arrival <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="datetime-local" id="set-jro-arr" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-jro-dep">Return Departure <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="datetime-local" id="set-jro-dep" class="input" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-ret-arr">Home Return Arrival <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="datetime-local" id="set-ret-arr" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-veh-pick">4x4 Pickup</label><input type="datetime-local" id="set-veh-pick" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-veh-ret">4x4 Return</label><input type="datetime-local" id="set-veh-ret" class="input" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-arr-buf">Arrival Clearance Buffer (min)</label><input type="number" id="set-arr-buf" class="input" min="0" step="15" oninput="onSettingsChange()"></div>
@@ -2575,16 +2636,16 @@
           <div class="config-grid">
             <div class="field"><label for="set-currency">Currency Symbol</label><input type="text" id="set-currency" class="input" maxlength="4" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-max-budget">Max Target Budget Cap</label><input type="number" id="set-max-budget" class="input" min="0" step="100" oninput="onSettingsChange()"></div>
-            <div class="field"><label for="set-flight-cost">Intl Flights Total Quote</label><input type="number" id="set-flight-cost" class="input" min="0" step="50" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-flight-cost">Intl Flights Total Quote <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="number" id="set-flight-cost" class="input" min="0" step="50" oninput="onSettingsChange()"></div>
             <div class="field">
-              <label for="set-flight-status">Flight Status</label>
+              <label for="set-flight-status">Flight Status <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label>
               <select id="set-flight-status" class="select" onchange="onSettingsChange()">
                 <option value="Unbooked Benchmark">Unbooked Benchmark</option>
                 <option value="Tracking / Hold">Tracking / Hold</option>
                 <option value="Booked & Confirmed">Booked &amp; Confirmed</option>
               </select>
             </div>
-            <div class="field"><label for="set-visa">Visa Cost Per Person</label><input type="number" id="set-visa" class="input" min="0" step="5" oninput="onSettingsChange()"></div>
+            <div class="field"><label for="set-visa">Visa Cost Per Person <span class="admin-lock-badge" title="Admin Only">🔒 Admin</span></label><input type="number" id="set-visa" class="input" min="0" step="5" oninput="onSettingsChange()"></div>
             <div class="field"><label for="set-contingency">Contingency Buffer (%)</label><input type="number" id="set-contingency" class="input" min="0" max="50" step="1" oninput="onSettingsChange()"></div>
             <label class="checkbox-field"><input type="checkbox" id="set-inc-flights" onchange="onSettingsChange()"><span>Include Flights inside Budget Cap</span></label>
             <label class="checkbox-field"><input type="checkbox" id="set-inc-visas" onchange="onSettingsChange()"><span>Include Visas inside Budget Cap</span></label>
@@ -3118,15 +3179,138 @@
     }
 
     // =========================================================================
-    // SOFT-CODED DEFAULT SEED DATA
+    // ADMIN-LOCKED GLOBAL VARIABLES & DEFAULT SEED DATA
     // =========================================================================
+    const ADMIN_LOCKED_SETTINGS_KEYS = new Set([
+      'originAirport', 'destAirport', 'tripStart', 'tripEnd',
+      'outboundDepart', 'jroArrival', 'jroDeparture', 'returnArrive',
+      'outboundFlightMeta', 'returnFlightMeta', 'flightTotalCost',
+      'flightBookingStatus', 'visaPerPerson'
+    ]);
+    const ADMIN_LOCKED_SETTING_INPUT_IDS = [
+      'set-origin', 'set-dest', 'set-trip-start', 'set-trip-end',
+      'set-out-dep', 'set-jro-arr', 'set-jro-dep', 'set-ret-arr',
+      'set-flight-cost', 'set-flight-status', 'set-visa'
+    ];
+    const ADMIN_LOCKED_PASSENGER_FIELDS = new Set([
+      'name', 'type', 'ticket', 'passport', 'passportExpiry', 'visa', 'visaExpiry'
+    ]);
+    let adminLockedGlobals = null;
+    let lastPublishedGlobalsSig = '';
+
+    function isAdminUser() {
+      if (typeof currentProfile !== 'undefined' && currentProfile) {
+        return currentProfile.is_admin === true;
+      }
+      if (typeof cloudConfig !== 'undefined' && cloudConfig && cloudConfig.enabled && cloudConfig.requireAuthGate) {
+        return false;
+      }
+      return true;
+    }
+
+    function notifyAdminOnlyBlocked(fieldLabel) {
+      const lbl = fieldLabel ? `"${fieldLabel}"` : 'this confirmed trip setting';
+      if (typeof showToast === 'function') {
+        showToast(`Admin Only: ${lbl} is globally locked and can only be updated by the Trip Admin.`);
+      }
+    }
+
+    function extractAdminGlobalsPayload(stateObj) {
+      if (!stateObj || !stateObj.settings) return null;
+      const s = stateObj.settings;
+      const lockedSettings = {};
+      ADMIN_LOCKED_SETTINGS_KEYS.forEach(k => {
+        if (s[k] !== undefined) lockedSettings[k] = s[k];
+      });
+      const lockedPassengers = (Array.isArray(s.passengers) ? s.passengers : []).map(p => ({
+        id: p.id,
+        name: String(p.name || ''),
+        type: p.type === 'Child' ? 'Child' : 'Adult',
+        ticket: !!p.ticket,
+        passport: !!p.passport,
+        passportExpiry: String(p.passportExpiry || ''),
+        visa: !!p.visa,
+        visaExpiry: String(p.visaExpiry || '')
+      }));
+      return {
+        lockedSettings,
+        lockedPassengers,
+        updatedBy: (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser.email.toLowerCase() : 'admin',
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function applyAdminGlobalsToState(stateObj, globalsObj) {
+      if (!stateObj || !stateObj.settings || !globalsObj) return false;
+      const before = JSON.stringify({
+        s: stateObj.settings,
+        r: stateObj.rows
+      });
+      const s = stateObj.settings;
+      const prevArr = s.jroArrival || '';
+      const prevDep = s.jroDeparture || '';
+
+      if (globalsObj.lockedSettings && typeof globalsObj.lockedSettings === 'object') {
+        ADMIN_LOCKED_SETTINGS_KEYS.forEach(k => {
+          if (globalsObj.lockedSettings[k] !== undefined) {
+            s[k] = globalsObj.lockedSettings[k];
+          }
+        });
+      }
+
+      if (Array.isArray(globalsObj.lockedPassengers) && globalsObj.lockedPassengers.length) {
+        const existingList = Array.isArray(s.passengers) ? s.passengers : [];
+        s.passengers = globalsObj.lockedPassengers.map(gp => {
+          const gName = String(gp.name || '').trim().toLowerCase();
+          const match = existingList.find(ep =>
+            (ep.id && gp.id && ep.id === gp.id) ||
+            (gName && String(ep.name || '').trim().toLowerCase() === gName)
+          );
+          return {
+            id: gp.id || (match && match.id) || ('pax-' + Math.random().toString(36).slice(2, 8)),
+            name: String(gp.name || ''),
+            type: gp.type === 'Child' ? 'Child' : 'Adult',
+            ticket: !!gp.ticket,
+            passport: !!gp.passport,
+            passportExpiry: String(gp.passportExpiry || ''),
+            visa: !!gp.visa,
+            visaExpiry: String(gp.visaExpiry || ''),
+            vaccines: match ? !!match.vaccines : false,
+            insurance: match ? !!match.insurance : false
+          };
+        });
+        s.adults = s.passengers.filter(p => p.type !== 'Child').length;
+        s.kids = s.passengers.filter(p => p.type === 'Child').length;
+      }
+
+      if (s.jroArrival !== prevArr || s.jroDeparture !== prevDep) {
+        if (typeof syncAllTripDatesFromFlights === 'function') {
+          syncAllTripDatesFromFlights(stateObj, {
+            preferFlightDates: false,
+            shiftRows: s.jroArrival !== prevArr,
+            prevArrivalDate: prevArr ? prevArr.slice(0, 10) : '',
+            reconcileDuration: true,
+            adjustVehicle: true
+          });
+        }
+      } else if (typeof syncDynamicChecklistCopy === 'function') {
+        syncDynamicChecklistCopy(stateObj);
+      }
+
+      const after = JSON.stringify({
+        s: stateObj.settings,
+        r: stateObj.rows
+      });
+      return before !== after;
+    }
+
     function getDefaultPassengers() {
       return [
-        { id: 'pax-1', name: 'Traveler 1', type: 'Adult', ticket: false, passport: false, visa: false, vaccines: false, insurance: false },
-        { id: 'pax-2', name: 'Traveler 2', type: 'Adult', ticket: false, passport: false, visa: false, vaccines: false, insurance: false },
-        { id: 'pax-3', name: 'Traveler 3', type: 'Adult', ticket: false, passport: false, visa: false, vaccines: false, insurance: false },
-        { id: 'pax-4', name: 'Traveler 4', type: 'Adult', ticket: false, passport: false, visa: false, vaccines: false, insurance: false },
-        { id: 'pax-5', name: 'Traveler 5', type: 'Adult', ticket: false, passport: false, visa: false, vaccines: false, insurance: false }
+        { id: 'pax-1', name: 'Traveler 1', type: 'Adult', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false },
+        { id: 'pax-2', name: 'Traveler 2', type: 'Adult', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false },
+        { id: 'pax-3', name: 'Traveler 3', type: 'Adult', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false },
+        { id: 'pax-4', name: 'Traveler 4', type: 'Adult', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false },
+        { id: 'pax-5', name: 'Traveler 5', type: 'Adult', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false }
       ];
     }
 
@@ -3616,6 +3800,9 @@
         // Hard guard: never overwrite local cache or cloud when inspecting another traveler's plan
         return;
       }
+      if (!isAdminUser() && adminLockedGlobals && activeViewKey === 'me') {
+        applyAdminGlobalsToState(appState, adminLockedGlobals);
+      }
       try {
         const scopedKey = currentUser ? `${LOCAL_STATE_KEY}_${currentUser.id}` : LOCAL_STATE_KEY;
         localStorage.setItem(scopedKey, JSON.stringify(appState));
@@ -3661,10 +3848,25 @@
         const aCount = Math.max(1, Number(mergedSettings.adults) || 5);
         const kCount = Math.max(0, Number(mergedSettings.kids) || 0);
         const list = [];
-        for (let i = 0; i < aCount; i++) list.push({ id: 'pax-a-' + (i + 1), name: 'Traveler ' + (i + 1), type: 'Adult', ticket: false, passport: false, visa: false, vaccines: false, insurance: false });
-        for (let j = 0; j < kCount; j++) list.push({ id: 'pax-k-' + (j + 1), name: 'Child ' + (j + 1), type: 'Child', ticket: false, passport: false, visa: false, vaccines: false, insurance: false });
+        for (let i = 0; i < aCount; i++) list.push({ id: 'pax-a-' + (i + 1), name: 'Traveler ' + (i + 1), type: 'Adult', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false });
+        for (let j = 0; j < kCount; j++) list.push({ id: 'pax-k-' + (j + 1), name: 'Child ' + (j + 1), type: 'Child', ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false });
         mergedSettings.passengers = list;
       }
+      mergedSettings.passengers = mergedSettings.passengers.map((p, idx) => Object.assign({
+        id: 'pax-' + (idx + 1),
+        name: 'Traveler ' + (idx + 1),
+        type: 'Adult',
+        ticket: false,
+        passport: false,
+        passportExpiry: '',
+        visa: false,
+        visaExpiry: '',
+        vaccines: false,
+        insurance: false
+      }, p || {}, {
+        passportExpiry: String((p && p.passportExpiry) || ''),
+        visaExpiry: String((p && p.visaExpiry) || '')
+      }));
       mergedSettings.adults = mergedSettings.passengers.filter(p => p.type !== 'Child').length;
       mergedSettings.kids = mergedSettings.passengers.filter(p => p.type === 'Child').length;
       const mergedLegs = (Array.isArray(saved.routeLegs) && saved.routeLegs.length ? saved.routeLegs : def.routeLegs).map((leg, i) => {
@@ -3857,8 +4059,12 @@
         if (planErr) throw planErr;
 
         await loadGroupDirectory();
+        await loadAdminGlobalsFromCloud();
         const desiredView = getInitialTabViewKey();
         await loadViewByKey(desiredView, myPlan);
+        if (isAdminUser() && !adminLockedGlobals && activeViewKey === 'me' && appState) {
+          await publishAdminGlobalsToCloud();
+        }
         loadStickyAiChat().catch(() => {});
         loadUserDocuments().catch(() => {});
         fetchAvailableGeminiModels(false).catch(() => {});
@@ -3867,6 +4073,53 @@
         showAuthGate(ALLOW_LOCAL_SEED_FALLBACK, err.message || 'Could not load cloud profile.');
         return false;
       }
+    }
+
+    async function loadAdminGlobalsFromCloud() {
+      if (!supabaseClient || !currentUser) {
+        adminLockedGlobals = null;
+        return null;
+      }
+      try {
+        const { data, error } = await supabaseClient
+          .from('trip_baseline')
+          .select('state, updated_by, updated_at')
+          .eq('id', 'globals')
+          .maybeSingle();
+        if (!error && data && data.state) {
+          adminLockedGlobals = data.state;
+          lastPublishedGlobalsSig = JSON.stringify({
+            lockedSettings: data.state.lockedSettings || {},
+            lockedPassengers: data.state.lockedPassengers || []
+          });
+          return adminLockedGlobals;
+        }
+      } catch (e) {}
+      adminLockedGlobals = null;
+      return null;
+    }
+
+    async function publishAdminGlobalsToCloud() {
+      if (!isAdminUser() || !supabaseClient || !currentUser || !appState) return false;
+      const payloadState = extractAdminGlobalsPayload(appState);
+      if (!payloadState) return false;
+      try {
+        const { error } = await supabaseClient.from('trip_baseline').upsert({
+          id: 'globals',
+          state: payloadState,
+          updated_by: (currentUser.email || currentUser.id).toLowerCase(),
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+        if (!error) {
+          adminLockedGlobals = payloadState;
+          lastPublishedGlobalsSig = JSON.stringify({
+            lockedSettings: payloadState.lockedSettings || {},
+            lockedPassengers: payloadState.lockedPassengers || []
+          });
+          return true;
+        }
+      } catch (e) {}
+      return false;
     }
 
     async function loadGroupDirectory() {
@@ -3915,6 +4168,11 @@
         } else {
           appState = createDefaultAppState();
         }
+        if (!isAdminUser() && adminLockedGlobals) {
+          if (applyAdminGlobalsToState(appState, adminLockedGlobals)) {
+            wasAutoHealed = true;
+          }
+        }
         isReadOnlyView = false;
         activeViewOwnerName = (currentProfile && currentProfile.display_name) || currentUser.email;
         await savePersistedState(wasAutoHealed);
@@ -3942,6 +4200,9 @@
         }
         appState = mergeWithDefaults(data.state);
         if (appState && appState.__autoHealedDates) delete appState.__autoHealedDates;
+        if (!isAdminUser() && adminLockedGlobals) {
+          applyAdminGlobalsToState(appState, adminLockedGlobals);
+        }
         appState.settings.isLocked = !!data.is_locked;
         isReadOnlyView = (data.user_id !== currentUser.id);
         activeViewOwnerName = data.display_name || data.email;
@@ -4176,6 +4437,8 @@
       currentUser = null;
       currentProfile = null;
       groupDirectory = [];
+      adminLockedGlobals = null;
+      lastPublishedGlobalsSig = '';
       adminUnlocked = false;
       isReadOnlyView = false;
       setTabViewKey('me');
@@ -4194,6 +4457,7 @@
         return;
       }
       await loadGroupDirectory();
+      await loadAdminGlobalsFromCloud();
       await loadViewByKey(activeViewKey || 'me');
       renderAll();
       if (showMsg) updateCloudStatusUI('Refreshed cloud plan (' + activeViewOwnerName + ').');
@@ -4207,6 +4471,9 @@
       if (isReadOnlyView) {
         if (showMsg) updateCloudStatusUI('Read-Only Spectator Mode: switch back to My Plan to save.');
         return;
+      }
+      if (!isAdminUser() && adminLockedGlobals && activeViewKey === 'me') {
+        applyAdminGlobalsToState(appState, adminLockedGlobals);
       }
       const res = runValidationEngine();
       if (activeViewKey === 'baseline' && currentProfile && currentProfile.is_admin && adminUnlocked) {
@@ -4233,6 +4500,16 @@
       if (error) {
         updateCloudStatusUI('Cloud save blocked: ' + error.message);
       } else {
+        if (isAdminUser() && activeViewKey === 'me') {
+          const gp = extractAdminGlobalsPayload(appState);
+          const nextSig = gp ? JSON.stringify({
+            lockedSettings: gp.lockedSettings || {},
+            lockedPassengers: gp.lockedPassengers || []
+          }) : '';
+          if (nextSig && nextSig !== lastPublishedGlobalsSig) {
+            await publishAdminGlobalsToCloud();
+          }
+        }
         updateCloudStatusUI('Saved to ' + payload.display_name + ' (' + new Date().toLocaleTimeString() + ')');
       }
     }
@@ -5609,6 +5886,9 @@ Quotation Requirements:
       appState.settings = getDefaultSettings();
       appState.rows = getDefaultRows();
       appState.routeLegs = getDefaultRouteLegs();
+      if (!isAdminUser() && adminLockedGlobals) {
+        applyAdminGlobalsToState(appState, adminLockedGlobals);
+      }
       recomputeRouteLegDateRanges(appState);
       syncDynamicChecklistCopy(appState);
       renderAll();
@@ -5621,13 +5901,16 @@ Quotation Requirements:
       [
         'originAirport', 'destAirport', 'outboundDepart', 'jroArrival',
         'jroDeparture', 'returnArrive', 'flightTotalCost', 'flightBookingStatus',
-        'passengers', 'adults', 'kids'
+        'visaPerPerson', 'passengers', 'adults', 'kids'
       ].forEach(k => {
         if (curS[k] !== undefined && curS[k] !== null && curS[k] !== '') nextSettings[k] = curS[k];
       });
       appState.settings = nextSettings;
       appState.rows = getDefaultRows();
       appState.routeLegs = getDefaultRouteLegs();
+      if (!isAdminUser() && adminLockedGlobals) {
+        applyAdminGlobalsToState(appState, adminLockedGlobals);
+      }
       syncAllTripDatesFromFlights(appState, {
         preferFlightDates: true,
         shiftRows: true,
@@ -5809,6 +6092,44 @@ Quotation Requirements:
       setC('cloud-enabled', cloudConfig.enabled);
       setC('cloud-lock-gate', cloudConfig.requireAuthGate);
       try { setV('set-gemini-key', localStorage.getItem(GEMINI_KEY_STORAGE) || ''); } catch (e) {}
+
+      const adminCanEdit = isAdminUser();
+      const gBanner = document.getElementById('admin-globals-banner');
+      const gTitle = document.getElementById('admin-globals-title');
+      const gDesc = document.getElementById('admin-globals-desc');
+      const gPill = document.getElementById('admin-globals-role-pill');
+      if (gBanner) gBanner.classList.toggle('is-admin', adminCanEdit);
+      if (gTitle) {
+        gTitle.textContent = adminCanEdit
+          ? '🛡️ Admin Global Controls Active'
+          : '🔒 Confirmed Global Variables (Admin Only)';
+      }
+      if (gDesc) {
+        gDesc.textContent = adminCanEdit
+          ? 'Changes you make to confirmed flights, travel dates, ticket cost, and traveler passport/visa validity dates automatically lock and sync to everyone.'
+          : 'Confirmed tickets, flight dates, airports, ticket fare, and traveler passport/visa validity dates are locked by the Trip Admin. You can still customize your own lodging, budget cap, fuel, checklist, vaccines & insurance.';
+      }
+      if (gPill) {
+        gPill.textContent = adminCanEdit ? 'Admin · Global Edit' : 'Traveler · Globals Locked';
+        gPill.className = adminCanEdit ? 'tag tag-ok' : 'tag tag-slate';
+      }
+
+      ADMIN_LOCKED_SETTING_INPUT_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const lockIt = !adminCanEdit && !isReadOnlyView;
+        el.disabled = !adminCanEdit || isReadOnlyView;
+        el.classList.toggle('is-admin-locked-field', !adminCanEdit);
+        if (lockIt) el.title = 'Locked: only the Trip Admin can change confirmed global trip variables.';
+        else el.removeAttribute('title');
+      });
+
+      const addPaxBtn = document.getElementById('add-passenger-btn');
+      if (addPaxBtn) {
+        addPaxBtn.disabled = !adminCanEdit || isReadOnlyView;
+        addPaxBtn.title = !adminCanEdit ? 'Admin Only: Only the Trip Admin can add or remove confirmed travelers.' : '';
+      }
+
       if (typeof renderAiSettingsInputs === 'function') renderAiSettingsInputs();
       renderPassengerRoster();
       updateCloudStatusUI();
@@ -5839,34 +6160,57 @@ Quotation Requirements:
       syncPartyCountsFromRoster();
       const tbody = document.getElementById('passenger-roster-body');
       if (!tbody) return;
-      const list = appState.settings.passengers || [];
-      tbody.innerHTML = list.map((p, idx) => `<tr>
-        <td class="td-num">${idx + 1}</td>
-        <td><input type="text" class="table-input is-text" value="${escapeHtml(p.name)}" oninput="updatePassenger(${idx}, 'name', this.value)" aria-label="Passenger ${idx + 1} name"></td>
-        <td>
-          <select class="table-input is-select" onchange="updatePassenger(${idx}, 'type', this.value)" aria-label="Passenger ${idx + 1} type">
-            <option value="Adult" ${p.type !== 'Child' ? 'selected' : ''}>Adult</option>
-            <option value="Child" ${p.type === 'Child' ? 'selected' : ''}>Child</option>
-          </select>
-        </td>
-        <td style="text-align:center;"><input type="checkbox" ${p.ticket ? 'checked' : ''} onchange="updatePassenger(${idx}, 'ticket', this.checked)" title="Flight ticket booked"></td>
-        <td style="text-align:center;"><input type="checkbox" ${p.passport ? 'checked' : ''} onchange="updatePassenger(${idx}, 'passport', this.checked)" title="Passport valid 6+ months"></td>
-        <td style="text-align:center;"><input type="checkbox" ${p.visa ? 'checked' : ''} onchange="updatePassenger(${idx}, 'visa', this.checked)" title="Tanzania eVisa ready"></td>
-        <td style="text-align:center;"><input type="checkbox" ${p.vaccines ? 'checked' : ''} onchange="updatePassenger(${idx}, 'vaccines', this.checked)" title="Vaccines & Malaria meds ready"></td>
-        <td style="text-align:center;"><input type="checkbox" ${p.insurance ? 'checked' : ''} onchange="updatePassenger(${idx}, 'insurance', this.checked)" title="Travel & medevac insurance active"></td>
-        <td><button type="button" class="btn btn-danger-ghost" onclick="removePassenger(${idx})" ${list.length <= 1 ? 'disabled' : ''}>Remove</button></td>
-      </tr>`).join('');
+      const s = appState.settings;
+      const list = s.passengers || [];
+      const adminCanEdit = isAdminUser();
+      const lockedGlobalAttr = (!adminCanEdit || isReadOnlyView) ? 'disabled' : '';
+      const lockedCls = !adminCanEdit ? ' is-admin-locked-field' : '';
+      const minPassportDate = s.tripEnd ? shiftIsoDate(s.tripEnd, 180) : '';
+
+      tbody.innerHTML = list.map((p, idx) => {
+        const pExp = String(p.passportExpiry || '');
+        const vExp = String(p.visaExpiry || '');
+        let pBadge = '';
+        if (pExp) {
+          const ok = !minPassportDate || pExp >= minPassportDate;
+          pBadge = `<span class="doc-validity-badge ${ok ? 'is-valid' : 'is-warn'}">${ok ? '✓ 6+mo' : '⚠ <6mo'}</span>`;
+        }
+        let vBadge = '';
+        if (vExp) {
+          const ok = !s.tripEnd || vExp >= s.tripEnd;
+          vBadge = `<span class="doc-validity-badge ${ok ? 'is-valid' : 'is-warn'}">${ok ? '✓ Valid' : '⚠ Expired'}</span>`;
+        }
+        return `<tr>
+          <td class="td-num">${idx + 1}</td>
+          <td><input type="text" class="table-input is-text${lockedCls}" ${lockedGlobalAttr} value="${escapeHtml(p.name)}" oninput="updatePassenger(${idx}, 'name', this.value)" aria-label="Passenger ${idx + 1} name"></td>
+          <td>
+            <select class="table-input is-select${lockedCls}" ${lockedGlobalAttr} onchange="updatePassenger(${idx}, 'type', this.value)" aria-label="Passenger ${idx + 1} type">
+              <option value="Adult" ${p.type !== 'Child' ? 'selected' : ''}>Adult</option>
+              <option value="Child" ${p.type === 'Child' ? 'selected' : ''}>Child</option>
+            </select>
+          </td>
+          <td style="text-align:center;"><input type="checkbox" ${lockedGlobalAttr} ${p.ticket ? 'checked' : ''} onchange="updatePassenger(${idx}, 'ticket', this.checked)" title="Flight ticket booked (Admin Only)"></td>
+          <td style="text-align:center;"><input type="checkbox" ${lockedGlobalAttr} ${p.passport ? 'checked' : ''} onchange="updatePassenger(${idx}, 'passport', this.checked)" title="Passport valid 6+ months (Admin Only)"></td>
+          <td><input type="date" class="table-input is-date${lockedCls}" ${lockedGlobalAttr} value="${escapeHtml(pExp)}" onchange="updatePassenger(${idx}, 'passportExpiry', this.value)" aria-label="Passenger ${idx + 1} passport expiry">${pBadge}</td>
+          <td style="text-align:center;"><input type="checkbox" ${lockedGlobalAttr} ${p.visa ? 'checked' : ''} onchange="updatePassenger(${idx}, 'visa', this.checked)" title="Tanzania eVisa ready (Admin Only)"></td>
+          <td><input type="date" class="table-input is-date${lockedCls}" ${lockedGlobalAttr} value="${escapeHtml(vExp)}" onchange="updatePassenger(${idx}, 'visaExpiry', this.value)" aria-label="Passenger ${idx + 1} visa expiry">${vBadge}</td>
+          <td style="text-align:center;"><input type="checkbox" ${isReadOnlyView ? 'disabled' : ''} ${p.vaccines ? 'checked' : ''} onchange="updatePassenger(${idx}, 'vaccines', this.checked)" title="Vaccines & Malaria meds ready"></td>
+          <td style="text-align:center;"><input type="checkbox" ${isReadOnlyView ? 'disabled' : ''} ${p.insurance ? 'checked' : ''} onchange="updatePassenger(${idx}, 'insurance', this.checked)" title="Travel & medevac insurance active"></td>
+          <td><button type="button" class="btn btn-danger-ghost" onclick="removePassenger(${idx})" ${(!adminCanEdit || isReadOnlyView || list.length <= 1) ? 'disabled' : ''}>Remove</button></td>
+        </tr>`;
+      }).join('');
       updateNotYetDoneBadges();
     }
 
     function addPassenger() {
       if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
+      if (!isAdminUser()) { notifyAdminOnlyBlocked('Adding travelers'); return; }
       const list = appState.settings.passengers;
       list.push({
         id: 'pax-' + Date.now(),
         name: 'Traveler ' + (list.length + 1),
         type: 'Adult',
-        ticket: false, passport: false, visa: false, vaccines: false, insurance: false
+        ticket: false, passport: false, passportExpiry: '', visa: false, visaExpiry: '', vaccines: false, insurance: false
       });
       renderPassengerRoster();
       renderChromeAndHeader();
@@ -5879,6 +6223,7 @@ Quotation Requirements:
 
     function removePassenger(idx) {
       if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
+      if (!isAdminUser()) { notifyAdminOnlyBlocked('Removing travelers'); return; }
       const list = appState.settings.passengers;
       if (list.length <= 1) return;
       list.splice(idx, 1);
@@ -5893,17 +6238,35 @@ Quotation Requirements:
 
     function updatePassenger(idx, field, val) {
       if (isReadOnlyView) { notifyReadOnlyBlocked(); renderPassengerRoster(); return; }
+      if (ADMIN_LOCKED_PASSENGER_FIELDS.has(field) && !isAdminUser()) {
+        notifyAdminOnlyBlocked(field);
+        renderPassengerRoster();
+        return;
+      }
       const p = appState.settings.passengers[idx];
       if (!p) return;
-      if (field === 'name' || field === 'type') p[field] = val;
-      else p[field] = !!val;
-      if (field === 'type') {
-        syncPartyCountsFromRoster();
-        renderChromeAndHeader();
-        renderRouteTab();
-        renderFlightTab();
-        renderVehicleTab();
-        renderValidationAndSummary();
+      if (field === 'name' || field === 'type') {
+        p[field] = val;
+      } else if (field === 'passportExpiry') {
+        p.passportExpiry = String(val || '').trim();
+        const minPassportDate = appState.settings.tripEnd ? shiftIsoDate(appState.settings.tripEnd, 180) : '';
+        p.passport = p.passportExpiry ? (!minPassportDate || p.passportExpiry >= minPassportDate) : p.passport;
+      } else if (field === 'visaExpiry') {
+        p.visaExpiry = String(val || '').trim();
+        p.visa = p.visaExpiry ? (!appState.settings.tripEnd || p.visaExpiry >= appState.settings.tripEnd) : p.visa;
+      } else {
+        p[field] = !!val;
+      }
+      if (field === 'type' || field === 'passportExpiry' || field === 'visaExpiry') {
+        if (field === 'type') syncPartyCountsFromRoster();
+        renderPassengerRoster();
+        if (field === 'type') {
+          renderChromeAndHeader();
+          renderRouteTab();
+          renderFlightTab();
+          renderVehicleTab();
+          renderValidationAndSummary();
+        }
       } else {
         updateNotYetDoneBadges();
       }
@@ -5915,6 +6278,7 @@ Quotation Requirements:
       const s = appState.settings;
       const getV = id => document.getElementById(id).value;
       const getC = id => document.getElementById(id).checked;
+      const adminCanEdit = isAdminUser();
 
       const prevTripStart = s.tripStart;
       const prevTripEnd = s.tripEnd;
@@ -5926,19 +6290,23 @@ Quotation Requirements:
       s.tripTitle = getV('set-title') || 'Expedition';
       s.versionLabel = getV('set-version') || 'Ver-4';
       s.subtitle = getV('set-subtitle') || '';
-      s.originAirport = (getV('set-origin') || 'ORG').toUpperCase();
-      s.destAirport = (getV('set-dest') || 'DST').toUpperCase();
+      if (adminCanEdit) {
+        s.originAirport = (getV('set-origin') || 'ORG').toUpperCase();
+        s.destAirport = (getV('set-dest') || 'DST').toUpperCase();
+      }
       s.masterMapUrl = getV('set-map-url');
       syncPartyCountsFromRoster();
       s.guides = Math.max(0, Number(getV('set-guides')) || 0);
       s.rooms = Math.max(1, Number(getV('set-rooms')) || 1);
 
-      s.tripStart = getV('set-trip-start');
-      s.tripEnd = getV('set-trip-end');
-      s.outboundDepart = getV('set-out-dep');
-      s.jroArrival = getV('set-jro-arr');
-      s.jroDeparture = getV('set-jro-dep');
-      s.returnArrive = getV('set-ret-arr');
+      if (adminCanEdit) {
+        s.tripStart = getV('set-trip-start');
+        s.tripEnd = getV('set-trip-end');
+        s.outboundDepart = getV('set-out-dep');
+        s.jroArrival = getV('set-jro-arr');
+        s.jroDeparture = getV('set-jro-dep');
+        s.returnArrive = getV('set-ret-arr');
+      }
       s.vehPickup = getV('set-veh-pick');
       s.vehReturn = getV('set-veh-ret');
       s.arrivalClearanceMins = Math.max(0, Number(getV('set-arr-buf')) || 0);
@@ -5947,9 +6315,11 @@ Quotation Requirements:
 
       s.currency = getV('set-currency') || '$';
       s.maxBudget = Math.max(0, Number(getV('set-max-budget')) || 0);
-      s.flightTotalCost = Math.max(0, Number(getV('set-flight-cost')) || 0);
-      s.flightBookingStatus = getV('set-flight-status');
-      s.visaPerPerson = Math.max(0, Number(getV('set-visa')) || 0);
+      if (adminCanEdit) {
+        s.flightTotalCost = Math.max(0, Number(getV('set-flight-cost')) || 0);
+        s.flightBookingStatus = getV('set-flight-status');
+        s.visaPerPerson = Math.max(0, Number(getV('set-visa')) || 0);
+      }
       s.contingencyPct = Math.max(0, Number(getV('set-contingency')) || 0);
       s.includeFlightsInCap = getC('set-inc-flights');
       s.includeVisasInCap = getC('set-inc-visas');
@@ -6468,13 +6838,17 @@ Quotation Requirements:
       const res = runValidationEngine();
       const groups = [];
 
+      const adminCanEdit = isAdminUser();
+      const lockedTagHtml = `<span class="tag tag-slate">🔒 Admin Managed</span>`;
+      const minPassportDate = s.tripEnd ? shiftIsoDate(s.tripEnd, 180) : '';
+
       // 1. Flights & Tickets
       const flightItems = [];
       if (s.flightBookingStatus !== 'Booked & Confirmed') {
         flightItems.push({
           title: `International Flights (${s.originAirport} ⇄ ${s.destAirport}) — ${s.flightBookingStatus}`,
           desc: `Reference quote: ${formatMoney(s.flightTotalCost)}. Mark as "Booked & Confirmed" in Settings once purchased.`,
-          actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('settings')">Update in Settings</button>`
+          actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('settings')">Update in Settings</button>` : lockedTagHtml
         });
       }
       paxList.forEach((p, idx) => {
@@ -6482,7 +6856,7 @@ Quotation Requirements:
           flightItems.push({
             title: `Flight ticket not confirmed for ${p.name || ('Traveler ' + (idx + 1))}`,
             desc: `${p.type || 'Adult'} passenger ticket status unchecked.`,
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'ticket')">Mark Ticket Bought</button>`
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'ticket')">Mark Ticket Bought</button>` : lockedTagHtml
           });
         }
       });
@@ -6524,18 +6898,32 @@ Quotation Requirements:
       const docItems = [];
       paxList.forEach((p, idx) => {
         const who = p.name || ('Traveler ' + (idx + 1));
-        if (!p.passport) {
+        const pExp = String(p.passportExpiry || '');
+        const vExp = String(p.visaExpiry || '');
+        if (pExp && minPassportDate && pExp < minPassportDate) {
+          docItems.push({
+            title: `Passport expires too soon (${pExp}) for ${who}`,
+            desc: `Needs validity through at least ${minPassportDate} (6+ months past ${s.tripEnd || 'return date'}).`,
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('settings')">Update Date</button>` : lockedTagHtml
+          });
+        } else if (!p.passport) {
           docItems.push({
             title: `Passport (6+ mo validity) unverified for ${who}`,
             desc: 'Verify expiration is >6 months after return date with 2+ blank pages.',
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'passport')">Mark Verified</button>`
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'passport')">Mark Verified</button>` : lockedTagHtml
           });
         }
-        if (!p.visa) {
+        if (vExp && s.tripEnd && vExp < s.tripEnd) {
+          docItems.push({
+            title: `Tanzania eVisa expires (${vExp}) before return for ${who}`,
+            desc: `Must stay valid through ${s.tripEnd}.`,
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('settings')">Update Date</button>` : lockedTagHtml
+          });
+        } else if (!p.visa) {
           docItems.push({
             title: `Tanzania eVisa (${formatMoney(s.visaPerPerson)}) pending for ${who}`,
             desc: 'Apply online ahead of travel or prepare crisp post-2013 USD notes.',
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'visa')">Mark eVisa Ready</button>`
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'visa')">Mark eVisa Ready</button>` : lockedTagHtml
           });
         }
         if (!p.insurance) {
@@ -6710,6 +7098,10 @@ Quotation Requirements:
 
     function togglePassengerFlagFromNyd(paxIdx, field) {
       if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
+      if (ADMIN_LOCKED_PASSENGER_FIELDS.has(field) && !isAdminUser()) {
+        notifyAdminOnlyBlocked(field);
+        return;
+      }
       const p = appState.settings.passengers[paxIdx];
       if (!p) return;
       p[field] = true;
@@ -6879,17 +7271,21 @@ Quotation Requirements:
               const flags = ['ticket', 'passport', 'visa', 'vaccines', 'insurance'];
               const done = flags.filter(k => !!p[k]).length;
               const missing = flags.filter(k => !p[k]);
+              const datesMeta = [
+                p.passportExpiry ? `Passport Exp: ${p.passportExpiry}` : '',
+                p.visaExpiry ? `Visa Exp: ${p.visaExpiry}` : ''
+              ].filter(Boolean).join(' · ');
               return `<div class="summary-audit-item ${done === 5 ? 'is-ok' : ''}">
                 <div>
                   <strong>${escapeHtml(p.name)}</strong> <span class="tag tag-slate">${escapeHtml(p.type || 'Adult')}</span>
-                  <div style="font-size:0.8rem;color:var(--on-surface-variant);">${done === 5 ? 'All 5 essentials confirmed' : 'Missing: ' + escapeHtml(missing.join(', '))}</div>
+                  <div style="font-size:0.8rem;color:var(--on-surface-variant);">${done === 5 ? 'All 5 essentials confirmed' : 'Missing: ' + escapeHtml(missing.join(', '))}${datesMeta ? ' · ' + escapeHtml(datesMeta) : ''}</div>
                 </div>
                 <span class="tag ${done === 5 ? 'tag-green' : 'tag-warn'}">${done}/5 Ready</span>
               </div>`;
             }).join('')}
           </div>
           <div class="header-actions" style="margin-top:12px;">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('flight')">Manage Travelers &amp; Flights (Tab 02) ↗</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('settings')">Manage Travelers &amp; Validity Dates (Tab 06) ↗</button>
           </div>`;
       } else if (kind === 'readiness') {
         pill.textContent = 'Checklist';
@@ -9049,7 +9445,7 @@ Quotation Requirements:
       },
       {
         name: 'update_passenger',
-        description: 'Update a traveler in your passenger roster (rename or mark ticket, passport, visa, vaccines, or insurance).',
+        description: 'Update a traveler in the passenger roster. Non-admins can only update vaccines and insurance; only the Trip Admin can modify name, type, ticket, passport, passportExpiry, visa, or visaExpiry.',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -9058,7 +9454,9 @@ Quotation Requirements:
             type: { type: 'STRING', enum: ['Adult', 'Child'] },
             ticket: { type: 'BOOLEAN' },
             passport: { type: 'BOOLEAN' },
+            passportExpiry: { type: 'STRING', description: 'Passport expiration date YYYY-MM-DD (Admin Only)' },
             visa: { type: 'BOOLEAN' },
+            visaExpiry: { type: 'STRING', description: 'Tanzania eVisa valid-until date YYYY-MM-DD (Admin Only)' },
             vaccines: { type: 'BOOLEAN' },
             insurance: { type: 'BOOLEAN' }
           },
@@ -9280,13 +9678,25 @@ Quotation Requirements:
           'fuelKmPerLiter', 'gameDriveKmPerDay', 'flightTotalCost', 'flightBookingStatus',
           'visaPerPerson', 'contingencyPct', 'rooms'
         ];
+        const adminCanEdit = isAdminUser();
+        const blockedFields = [];
         const updated = {};
         allowed.forEach(k => {
           if (a[k] !== undefined && a[k] !== null) {
+            if (!adminCanEdit && ADMIN_LOCKED_SETTINGS_KEYS.has(k)) {
+              blockedFields.push(k);
+              return;
+            }
             s[k] = a[k];
             updated[k] = a[k];
           }
         });
+        if (!Object.keys(updated).length && blockedFields.length) {
+          return {
+            error: `Admin Only: Confirmed flights, travel dates, airports, ticket fare, and visa fee (${blockedFields.join(', ')}) can only be changed by the Trip Admin.`,
+            blockedFields
+          };
+        }
         if (updated.outboundDepart || updated.jroArrival || updated.jroDeparture || updated.returnArrive || updated.tripStart || updated.tripEnd) {
           syncAllTripDatesFromFlights(appState, {
             preferFlightDates: !(updated.tripStart || updated.tripEnd),
@@ -9299,8 +9709,9 @@ Quotation Requirements:
         renderAll();
         const res = runValidationEngine();
         return {
-          status: 'updated_and_synced',
+          status: blockedFields.length ? 'partially_updated_admin_fields_blocked' : 'updated_and_synced',
           updatedFields: updated,
+          blockedFields,
           tripStart: s.tripStart,
           tripEnd: s.tripEnd,
           maxBudget: res.maxBudget,
@@ -9389,15 +9800,50 @@ Quotation Requirements:
         const curr = String(a.currentName || '').trim().toLowerCase();
         const pax = (s.passengers || []).find(p => String(p.name || '').toLowerCase() === curr || String(p.id || '').toLowerCase() === curr);
         if (!pax) return { error: `Passenger '${a.currentName}' not found.` };
-        if (a.newName) pax.name = String(a.newName).trim();
-        if (a.type === 'Adult' || a.type === 'Child') pax.type = a.type;
-        ['ticket', 'passport', 'visa', 'vaccines', 'insurance'].forEach(k => {
-          if (a[k] !== undefined && a[k] !== null) pax[k] = !!a[k];
+        const adminCanEdit = isAdminUser();
+        const blockedFields = [];
+        if (!adminCanEdit) {
+          ['newName', 'type', 'ticket', 'passport', 'passportExpiry', 'visa', 'visaExpiry'].forEach(k => {
+            if (a[k] !== undefined && a[k] !== null) blockedFields.push(k);
+          });
+        }
+        const updatedFields = [];
+        if (adminCanEdit) {
+          if (a.newName) { pax.name = String(a.newName).trim(); updatedFields.push('name'); }
+          if (a.type === 'Adult' || a.type === 'Child') { pax.type = a.type; updatedFields.push('type'); }
+          if (a.passportExpiry !== undefined && a.passportExpiry !== null) {
+            pax.passportExpiry = String(a.passportExpiry || '').trim();
+            const minP = s.tripEnd ? shiftIsoDate(s.tripEnd, 180) : '';
+            pax.passport = pax.passportExpiry ? (!minP || pax.passportExpiry >= minP) : pax.passport;
+            updatedFields.push('passportExpiry');
+          }
+          if (a.visaExpiry !== undefined && a.visaExpiry !== null) {
+            pax.visaExpiry = String(a.visaExpiry || '').trim();
+            pax.visa = pax.visaExpiry ? (!s.tripEnd || pax.visaExpiry >= s.tripEnd) : pax.visa;
+            updatedFields.push('visaExpiry');
+          }
+          ['ticket', 'passport', 'visa'].forEach(k => {
+            if (a[k] !== undefined && a[k] !== null) { pax[k] = !!a[k]; updatedFields.push(k); }
+          });
+        }
+        ['vaccines', 'insurance'].forEach(k => {
+          if (a[k] !== undefined && a[k] !== null) { pax[k] = !!a[k]; updatedFields.push(k); }
         });
+        if (!updatedFields.length && blockedFields.length) {
+          return {
+            error: `Admin Only: Confirmed traveler names, tickets, and passport/visa validity dates (${blockedFields.join(', ')}) can only be modified by the Trip Admin.`,
+            blockedFields
+          };
+        }
         syncPartyCountsFromRoster();
         await savePersistedState(true);
         renderAll();
-        return { status: 'updated_and_synced', passenger: pax };
+        return {
+          status: blockedFields.length ? 'partially_updated_admin_fields_blocked' : 'updated_and_synced',
+          updatedFields,
+          blockedFields,
+          passenger: pax
+        };
       }
 
       if (name === 'toggle_checklist_item') {
@@ -9499,6 +9945,11 @@ Quotation Requirements:
       }
 
       if (name === 'apply_ticket_itinerary') {
+        if (!isAdminUser()) {
+          return {
+            error: 'Admin Only: Confirmed flight tickets, travel dates, ticket cost, and ticketed travelers can only be updated by the Trip Admin. You can still upload/store your own documents in Your Documents (Tab 07).'
+          };
+        }
         const prevArr = s.jroArrival;
         const updatedDates = {};
         ['originAirport', 'destAirport', 'tripStart', 'tripEnd', 'outboundDepart', 'jroArrival', 'jroDeparture', 'returnArrive', 'outboundFlightMeta', 'returnFlightMeta'].forEach(k => {
@@ -9557,7 +10008,9 @@ Quotation Requirements:
               type: pType,
               ticket: ticketConfirmed,
               passport: false,
+              passportExpiry: '',
               visa: false,
+              visaExpiry: '',
               vaccines: false,
               insurance: false
             };
@@ -9779,12 +10232,16 @@ Quotation Requirements:
       const viewNote = isReadOnlyView
         ? `CURRENT VIEW: Read-Only Spectator Mode viewing "${activeViewOwnerName}". You MUST NOT call any mutation tools; if the user asks to edit, tell them to switch back to My Plan first.`
         : `CURRENT VIEW: Editable Personal Plan ("${activeViewOwnerName}").`;
+      const adminRoleNote = isAdminUser()
+        ? 'ROLE: Trip Admin — you are authorized to update both personal trip settings and Admin-locked global fields (confirmed flights, travel dates, ticket cost/status, traveler names/tickets, and passport/visa validity dates).'
+        : 'ROLE: Standard Traveler — Admin-locked global fields (confirmed flights, travel dates, airports, ticket fare/status, visa fee, traveler names/tickets, and passport/visa validity dates) CANNOT be modified by non-admins; only the Trip Admin can change them.';
       const voiceNote = (aiConfig.voiceMode === 'audio_to_audio' || aiConfig.speakReplies)
         ? 'VOICE AUDIO RESPONSE MODE IS ACTIVE: keep your spoken summary natural, concise, and clear for listening (avoid reading raw IDs or long URLs verbatim).'
         : '';
 
       return `You are the Gemini Expedition Copilot embedded inside "${s.tripTitle} — ${s.subtitle}".
 ${viewNote}
+${adminRoleNote}
 ${voiceNote}
 ALWAYS call the provided tools to read live numbers, conflicts, group comparisons, or to update trip state. NEVER guess numbers or pretend to make an edit without calling the tool.
 IN-PAGE NAVIGATION: Whenever the user says "show me that data in the webpage", "show me", "open that", "take me there", "where is that", or asks to inspect a specific tab, section, night audit, budget breakdown, map leg, itinerary row, 4x4 operator, checklist item, or documents folder, ALWAYS call navigate_portal_view to switch the page directly to that view and highlight it visually on screen!
