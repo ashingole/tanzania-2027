@@ -1354,11 +1354,28 @@
       border-radius: var(--rounded);
       box-shadow: var(--shadow-card);
     }
-    .plan-switcher-left, .plan-switcher-right {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-sm);
+    .main-workspace.is-my-plan-view {
+      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 280px, var(--background) 620px);
+      border-top: 6px solid #ea580c;
+      box-shadow: inset 0 0 0 3px #fb923c;
+    }
+    body.is-my-plan-active .sidebar {
+      background: #fff7ed;
+      border-right: 2px solid #fb923c;
+    }
+    .main-workspace.is-my-plan-view .plan-switcher-bar {
+      background: linear-gradient(90deg, #ffedd5 0%, #fed7aa 100%);
+      border: 2px solid #f97316;
+      border-left: 6px solid #ea580c;
+    }
+    .tag.is-my-plan {
+      background: #ea580c;
+      color: #ffffff;
+      border: 1px solid #c2410c;
+      font-weight: 700;
+    }
+    .main-workspace.is-readonly-view {
+      border-top: 6px solid #b42318;
     }
     .spectator-banner {
       display: flex;
@@ -1373,6 +1390,14 @@
       color: var(--warning);
       border-radius: var(--rounded);
       font-size: 0.88rem;
+      transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+    .spectator-banner.is-flash {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #991b1b;
+      transform: scale(1.01);
+      box-shadow: 0 4px 16px rgba(180, 35, 24, 0.2);
     }
     .main-workspace.is-readonly-view .tab-panel:not(#panel-settings) input:not([type="search"]):not(.ro-allow),
     .main-workspace.is-readonly-view .tab-panel:not(#panel-settings) select:not(.ro-allow),
@@ -1380,9 +1405,13 @@
     .main-workspace.is-readonly-view #panel-engine .btn-danger-ghost,
     .main-workspace.is-readonly-view #panel-engine button[onclick*="addLedgerRow"],
     .main-workspace.is-readonly-view #panel-checklist button[onclick*="addMasterCheckItem"],
-    .main-workspace.is-readonly-view #panel-checklist .btn-danger-ghost {
-      pointer-events: none;
-      opacity: 0.62;
+    .main-workspace.is-readonly-view #panel-checklist .btn-danger-ghost,
+    .main-workspace.is-readonly-view #panel-settings button[onclick*="addPassenger"],
+    .main-workspace.is-readonly-view #panel-settings button[onclick*="removePassenger"],
+    .main-workspace.is-readonly-view #panel-settings #passenger-roster-body input,
+    .main-workspace.is-readonly-view #panel-settings #passenger-roster-body select {
+      cursor: not-allowed !important;
+      opacity: 0.72;
     }
     .btn-google {
       display: inline-flex;
@@ -3244,7 +3273,19 @@
 
     function renderPlanSwitcherUI() {
       const ws = document.getElementById('main-workspace');
-      if (ws) ws.classList.toggle('is-readonly-view', !!isReadOnlyView);
+      const isMyPlan = !isReadOnlyView && activeViewKey === 'me';
+      if (ws) {
+        ws.classList.toggle('is-readonly-view', !!isReadOnlyView);
+        ws.classList.toggle('is-my-plan-view', isMyPlan);
+      }
+      document.body.classList.toggle('is-my-plan-active', isMyPlan);
+
+      if (appState && appState.settings) {
+        const baseTitle = `${appState.settings.tripTitle} — ${appState.settings.subtitle}`;
+        document.title = isReadOnlyView
+          ? `[READ-ONLY: ${activeViewOwnerName}] ${baseTitle}`
+          : `[MY PLAN] ${baseTitle}`;
+      }
 
       const idBadge = document.getElementById('plan-identity-badge');
       const signOutBtn = document.getElementById('plan-signout-btn');
@@ -3256,14 +3297,17 @@
 
       if (currentUser && currentProfile) {
         if (idBadge) {
-          idBadge.textContent = `${currentProfile.display_name}${currentProfile.is_admin ? ' · Admin' : ''}`;
-          idBadge.className = currentProfile.is_admin ? 'tag tag-ok' : 'tag tag-slate';
+          const roleSuffix = currentProfile.is_admin ? ' · Admin' : '';
+          idBadge.textContent = isMyPlan
+            ? `MY PLAN · ${currentProfile.display_name}${roleSuffix}`
+            : `${currentProfile.display_name}${roleSuffix}`;
+          idBadge.className = isMyPlan ? 'tag is-my-plan' : (currentProfile.is_admin ? 'tag tag-ok' : 'tag tag-slate');
         }
         if (signOutBtn) signOutBtn.hidden = false;
       } else {
         if (idBadge) {
-          idBadge.textContent = 'Local Preview';
-          idBadge.className = 'tag tag-slate';
+          idBadge.textContent = isMyPlan ? 'MY PLAN · Local Preview' : 'Local Preview';
+          idBadge.className = isMyPlan ? 'tag is-my-plan' : 'tag tag-slate';
         }
         if (signOutBtn) signOutBtn.hidden = true;
       }
@@ -4327,16 +4371,19 @@ Quotation Requirements:
       savePersistedState(false);
     }
     function toggleMasterCheck(idx, val) {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); renderMasterChecklist(); return; }
       appState.masterChecklist[idx].done = !!val;
       renderMasterChecklist();
       savePersistedState(true);
     }
     function deleteMasterCheck(idx) {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       appState.masterChecklist.splice(idx, 1);
       renderMasterChecklist();
       savePersistedState(true);
     }
     function addMasterCheckItem() {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       const title = document.getElementById('chk-new-title').value.trim();
       if (!title) return;
       appState.masterChecklist.push({
@@ -4458,6 +4505,7 @@ Quotation Requirements:
     }
 
     function addPassenger() {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       const list = appState.settings.passengers;
       list.push({
         id: 'pax-' + Date.now(),
@@ -4475,6 +4523,7 @@ Quotation Requirements:
     }
 
     function removePassenger(idx) {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       const list = appState.settings.passengers;
       if (list.length <= 1) return;
       list.splice(idx, 1);
@@ -4488,6 +4537,7 @@ Quotation Requirements:
     }
 
     function updatePassenger(idx, field, val) {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); renderPassengerRoster(); return; }
       const p = appState.settings.passengers[idx];
       if (!p) return;
       if (field === 'name' || field === 'type') p[field] = val;
@@ -4506,6 +4556,7 @@ Quotation Requirements:
     }
 
     function onSettingsChange() {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); renderSettingsInputs(); return; }
       const s = appState.settings;
       const getV = id => document.getElementById(id).value;
       const getC = id => document.getElementById(id).checked;
@@ -4809,6 +4860,7 @@ Quotation Requirements:
         };
         modalLayers[currentMapLayerKey].addTo(modalMap);
         modalMap.on('click', function(ev) {
+          if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
           const leg = appState.routeLegs[activeMapLegIdx];
           if (!leg) return;
           leg.geo.lat = Number(ev.latlng.lat.toFixed(5));
@@ -5007,6 +5059,7 @@ Quotation Requirements:
     }
 
     function onModalGeoEdit() {
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); renderModalMapData(); return; }
       const leg = appState.routeLegs[activeMapLegIdx];
       if (!leg) return;
       leg.geo.lat = Number(document.getElementById('map-edit-lat').value) || leg.geo.lat;
@@ -5385,7 +5438,7 @@ Quotation Requirements:
     }
 
     function markRowBookingStatus(rowIdx, status) {
-      if (isReadOnlyView) { showToast('Read-Only Spectator Mode: switch to My Plan to edit.'); return; }
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       if (!appState.rows[rowIdx]) return;
       appState.rows[rowIdx].bookingStatus = status;
       renderEngineTable();
@@ -5393,7 +5446,7 @@ Quotation Requirements:
     }
 
     function togglePassengerFlagFromNyd(paxIdx, field) {
-      if (isReadOnlyView) { showToast('Read-Only Spectator Mode: switch to My Plan to edit.'); return; }
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       const p = appState.settings.passengers[paxIdx];
       if (!p) return;
       p[field] = true;
@@ -5402,7 +5455,7 @@ Quotation Requirements:
     }
 
     function toggleChecklistFromNyd(chkIdx) {
-      if (isReadOnlyView) { showToast('Read-Only Spectator Mode: switch to My Plan to edit.'); return; }
+      if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       if (!appState.masterChecklist[chkIdx]) return;
       appState.masterChecklist[chkIdx].done = true;
       renderMasterChecklist();
@@ -5419,13 +5472,74 @@ Quotation Requirements:
     // =========================================================================
     let activeCtxData = null;
 
-    function showToast(msg) {
+    function showToast(msg, durationMs = 3800) {
       const el = document.getElementById('toast-notice');
       if (!el) return;
       el.textContent = msg;
       el.hidden = false;
       clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => { el.hidden = true; }, 3800);
+      showToast._timer = setTimeout(() => { el.hidden = true; }, durationMs);
+    }
+
+    function notifyReadOnlyBlocked() {
+      const owner = activeViewOwnerName || 'another traveler';
+      showToast(`Locked (Read-Only): You cannot change ${owner}'s dashboard data. Switch back to "My Plan" to make edits.`, 4600);
+      const banner = document.getElementById('spectator-banner');
+      if (banner && !banner.hidden) {
+        banner.classList.remove('is-flash');
+        void banner.offsetWidth;
+        banner.classList.add('is-flash');
+        clearTimeout(notifyReadOnlyBlocked._timer);
+        notifyReadOnlyBlocked._timer = setTimeout(() => banner.classList.remove('is-flash'), 750);
+      }
+    }
+
+    let readOnlyGuardAttached = false;
+    function attachReadOnlyGuard() {
+      if (readOnlyGuardAttached) return;
+      readOnlyGuardAttached = true;
+
+      const isAllowedTarget = (target) => {
+        if (!target || !target.closest) return true;
+        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-drawer-backdrop, #ctx-menu, .sidebar, .top-header, #auth-gate')) return true;
+        if (target.closest('#admin-control-card')) return true;
+        // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
+        if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #layer-osm, #layer-topo, #layer-sat, #map-show-circuit, #map-show-fuel, #map-gmaps-pin-link')) return true;
+        if (target.closest('button[onclick*="popOutMapWindow"], button[onclick*="closeLegMapModal"], button[onclick*="openLegMapModal"]')) return true;
+        if (target.closest('button[onclick*="toggleAllNydGroups"], button[onclick*="closeNotYetDoneModal"], button[onclick*="jumpFromNyd"]')) return true;
+        if (target.closest('#gemini-api-modal')) return true;
+        if (target.closest('#cloud-url, #cloud-key, #cloud-enabled, #cloud-lock-gate, #set-gemini-key')) return true;
+        if (target.closest('button[onclick*="export"], button[onclick*="openAuthGate"], button[onclick*="handleCloudSignOut"], button[onclick*="refreshGroup"], button[onclick*="resetMyPlanToBaseline"], button[onclick*="openAiDrawer"], button[onclick*="copyMapRoute"], button[onclick*="copyEmailTemplate"]')) return true;
+        // Allow clicking links (e.g. lodge URLs) and collapsible summaries
+        if (target.closest('a[href], summary')) return true;
+        return false;
+      };
+
+      const isEditableOrMutationControl = (target) => {
+        if (!target || !target.closest) return false;
+        const mapPinInput = target.closest('#map-edit-lat, #map-edit-lng, #map-edit-radius, #map-edit-precision');
+        if (mapPinInput) return true;
+        const nydEditBtn = target.closest('#nyd-modal button[onclick*="markRowBookingStatus"], #nyd-modal button[onclick*="togglePassengerFlagFromNyd"], #nyd-modal button[onclick*="toggleChecklistFromNyd"]');
+        if (nydEditBtn) return true;
+        const panelCtrl = target.closest('.tab-panel input, .tab-panel select, .tab-panel textarea, .tab-panel button[onclick*="add"], .tab-panel button[onclick*="delete"], .tab-panel button[onclick*="remove"], .tab-panel button[onclick*="toggle"], .tab-panel button[onclick*="Lock"], .tab-panel button[onclick*="lock"], .tab-panel button[onclick*="applyPreset"], .tab-panel button[onclick*="resetEngine"]');
+        if (panelCtrl) return true;
+        return false;
+      };
+
+      const blockIfReadOnly = (e) => {
+        if (!isReadOnlyView) return;
+        if (isAllowedTarget(e.target)) return;
+        if (!isEditableOrMutationControl(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.type === 'click' || e.type === 'input' || e.type === 'change' || e.type === 'keydown') {
+          notifyReadOnlyBlocked();
+        }
+      };
+
+      ['mousedown', 'click', 'input', 'change', 'keydown'].forEach(evtName => {
+        document.addEventListener(evtName, blockIfReadOnly, true);
+      });
     }
 
     function extractRightClickContext(target) {
@@ -6475,6 +6589,7 @@ Checklist IDs: ${chkIndex}`;
 
     async function initApp() {
       try { applySidebarState(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'); } catch (e) {}
+      attachReadOnlyGuard();
       loadAiConfig();
       loadCloudConfig();
       loadOsrmCache();
