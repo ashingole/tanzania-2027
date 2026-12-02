@@ -85,6 +85,7 @@
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
       --dur-micro: 120ms;
       --dur-short: 220ms;
+      --ai-pane-width: 440px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -277,6 +278,24 @@
       padding-bottom: var(--space-xs);
     }
     .snapshot-row:last-of-type { border-bottom: none; padding-bottom: 0; }
+    .snapshot-row-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed var(--outline-variant);
+      padding: 4px 4px;
+      margin: 0 -4px;
+      text-align: left;
+      cursor: pointer;
+      border-radius: var(--rounded);
+      transition: background var(--dur-micro) var(--ease-out);
+    }
+    .snapshot-row-btn:hover { background: rgba(31, 78, 95, 0.08); }
+    .snapshot-row-btn .snapshot-v::after {
+      content: ' ↗';
+      font-size: 0.68rem;
+      opacity: 0.55;
+    }
     .snapshot-k {
       font-family: var(--font-label);
       font-size: 0.68rem;
@@ -304,7 +323,10 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
       margin-top: var(--space-xs);
+      cursor: pointer;
+      transition: filter var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
     }
+    button.sidebar-status-pill:hover { filter: brightness(0.95); }
     .sidebar-status-pill.is-valid {
       background: var(--positive-bg);
       color: var(--positive);
@@ -477,6 +499,19 @@
     .figure-sub { font-size: 0.8125rem; color: var(--on-surface-variant); }
     .figure-card.is-alert .figure-value, .figure-card.is-alert .figure-sub { color: var(--error); }
     .figure-card.is-ok .figure-value, .figure-card.is-ok .figure-sub { color: var(--positive); }
+    .figure-card.is-clickable {
+      cursor: pointer;
+      transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .figure-card.is-clickable:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(30, 32, 34, 0.1);
+      border-color: var(--secondary);
+    }
+    .figure-card.is-clickable .figure-label::after {
+      content: ' ↗';
+      opacity: 0.65;
+    }
 
     .two-col-grid {
       display: grid;
@@ -963,8 +998,9 @@
       background: var(--secondary);
       color: var(--on-secondary);
       border-color: var(--secondary);
-      cursor: default;
+      cursor: pointer;
     }
+    .exp-item.is-total:hover { background: #183d4a; }
     .exp-item.is-total .exp-k, .exp-item.is-total .exp-sub { color: rgba(253, 252, 248, 0.85); }
     .exp-item.is-total .exp-v { color: var(--primary-container); }
     .exp-k {
@@ -1053,8 +1089,8 @@
 
     /* Collapsible Sidebar, Docked AI Side Pane & Lodge Link Chips */
     .app-shell.is-sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
-    .app-shell.is-ai-open { grid-template-columns: 285px minmax(0, 1fr) 420px; }
-    .app-shell.is-sidebar-collapsed.is-ai-open { grid-template-columns: minmax(0, 1fr) 420px; }
+    .app-shell.is-ai-open { grid-template-columns: 285px minmax(0, 1fr) var(--ai-pane-width); }
+    .app-shell.is-sidebar-collapsed.is-ai-open { grid-template-columns: minmax(0, 1fr) var(--ai-pane-width); }
     .app-shell.is-sidebar-collapsed .sidebar { display: none; }
     .sidebar-expand-tab {
       display: none;
@@ -1144,6 +1180,39 @@
       flex-direction: column;
       overflow: hidden;
       z-index: 50;
+      user-select: text;
+    }
+    .ai-side-pane.is-dragover::after {
+      content: 'Drop PDF, image, or flight email (.eml/.txt) to save privately & attach';
+      position: absolute;
+      inset: 10px;
+      border: 2.5px dashed var(--secondary);
+      border-radius: var(--rounded-lg);
+      background: rgba(230, 239, 242, 0.94);
+      color: var(--secondary);
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: var(--space-lg);
+      z-index: 20;
+      pointer-events: none;
+    }
+    .ai-resize-handle {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      cursor: ew-resize;
+      z-index: 30;
+      background: transparent;
+      transition: background var(--dur-micro) var(--ease-out);
+    }
+    .ai-resize-handle:hover, .ai-resize-handle.is-dragging {
+      background: rgba(31, 78, 95, 0.35);
     }
     .ai-drawer-head {
       padding: var(--space-md) var(--space-md);
@@ -1257,17 +1326,19 @@
     }
     .ai-chat-feed {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: var(--space-md) var(--space-lg);
       display: flex;
       flex-direction: column;
       gap: var(--space-md);
+      user-select: text;
     }
     .ai-msg {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-width: 94%;
+      max-width: 96%;
     }
     .ai-msg.is-user {
       align-self: flex-end;
@@ -1282,13 +1353,14 @@
       border-radius: var(--rounded-lg);
       font-size: 0.89rem;
       line-height: 1.5;
-      white-space: pre-wrap;
       word-break: break-word;
+      user-select: text;
     }
     .ai-msg.is-user .ai-msg-bubble {
       background: var(--secondary);
       color: var(--on-secondary);
       border-bottom-right-radius: 2px;
+      white-space: pre-wrap;
     }
     .ai-msg.is-assistant .ai-msg-bubble {
       background: var(--surface-container);
@@ -1296,6 +1368,181 @@
       border: var(--card-border);
       border-bottom-left-radius: 2px;
     }
+    .ai-msg-bubble p { margin: 0 0 8px; }
+    .ai-msg-bubble p:last-child { margin-bottom: 0; }
+    .ai-msg-bubble h3, .ai-msg-bubble h4 {
+      font-family: var(--font-headline);
+      margin: 8px 0 4px;
+      font-size: 0.96rem;
+      color: var(--on-surface);
+    }
+    .ai-msg-bubble h3:first-child, .ai-msg-bubble h4:first-child { margin-top: 0; }
+    .ai-msg-bubble ul, .ai-msg-bubble ol {
+      margin: 4px 0 8px;
+      padding-left: 18px;
+    }
+    .ai-msg-bubble li { margin: 2px 0; }
+    .ai-msg-bubble code {
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      background: rgba(30, 32, 34, 0.08);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .ai-msg-bubble pre {
+      background: #1e2022;
+      color: #fdfcf8;
+      padding: 8px 10px;
+      border-radius: var(--rounded);
+      overflow-x: auto;
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      margin: 6px 0;
+    }
+    .ai-msg-bubble pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+    .ai-msg-bubble a {
+      color: var(--secondary);
+      text-decoration: underline;
+      font-weight: 600;
+    }
+    .ai-msg-bubble table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0;
+      font-size: 0.8rem;
+      background: var(--surface-container-low);
+    }
+    .ai-msg-bubble th, .ai-msg-bubble td {
+      border: 1px solid var(--outline-variant);
+      padding: 4px 7px;
+      text-align: left;
+    }
+    .ai-msg-bubble th {
+      background: var(--surface-container-high);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+    }
+    .ai-msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ai-copy-btn {
+      font-family: var(--font-label);
+      font-size: 0.69rem;
+      padding: 2px 8px;
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container-low);
+      color: var(--on-surface-variant);
+      cursor: pointer;
+    }
+    .ai-copy-btn:hover {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .ai-sources-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .ai-source-chip {
+      font-family: var(--font-label);
+      font-size: 0.69rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--secondary-soft);
+      color: var(--secondary);
+      border: 1px solid var(--outline-variant);
+      text-decoration: none;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ai-source-chip:hover {
+      background: var(--secondary);
+      color: var(--on-secondary);
+    }
+    .ai-doc-error {
+      margin: 0 var(--space-lg) 6px;
+      padding: 8px 10px;
+      border-radius: var(--rounded);
+      background: var(--error-bg);
+      color: var(--error);
+      border: 1px solid var(--error-border);
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ai-attach-tray {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px var(--space-lg) 0;
+    }
+    .ai-attach-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--rounded);
+      background: var(--secondary-soft);
+      border: 1px solid var(--outline-variant);
+      color: var(--secondary);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      max-width: 100%;
+    }
+    .ai-attach-chip button {
+      background: transparent;
+      border: none;
+      color: var(--error);
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .vault-doc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      flex-wrap: wrap;
+    }
+    .summary-audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .summary-audit-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: 9px 12px;
+      border-radius: var(--rounded);
+      border: var(--card-border);
+      background: var(--surface-container-low);
+      flex-wrap: wrap;
+    }
+    .summary-audit-item.is-ok { border-left: 4px solid var(--positive); }
+    .summary-audit-item.is-bad { border-left: 4px solid var(--error); background: var(--error-bg); }
     .ai-tool-chips {
       display: flex;
       flex-wrap: wrap;
@@ -1577,27 +1824,27 @@
 
       <div class="sidebar-snapshot">
         <div class="nav-label" style="padding-left:0; margin-bottom:0;">Live Dossier Telemetry</div>
-        <div class="snapshot-row">
+        <button type="button" class="snapshot-row snapshot-row-btn" onclick="openSummaryModal('party')" title="View traveler roster &amp; document status">
           <span class="snapshot-k">Party Size</span>
           <span class="snapshot-v" id="side-party-size">--</span>
-        </div>
-        <div class="snapshot-row">
+        </button>
+        <button type="button" class="snapshot-row snapshot-row-btn" onclick="openSummaryModal('budget')" title="View full itemized cost breakdown">
           <span class="snapshot-k">Active Spend</span>
           <span class="snapshot-v" id="side-total-spend">--</span>
-        </div>
-        <div class="snapshot-row">
+        </button>
+        <button type="button" class="snapshot-row snapshot-row-btn" onclick="openSummaryModal('budget')" title="View budget cap &amp; reserve calculation">
           <span class="snapshot-k">Target Cap</span>
           <span class="snapshot-v" id="side-target-cap">--</span>
-        </div>
-        <div class="snapshot-row">
+        </button>
+        <button type="button" class="snapshot-row snapshot-row-btn" onclick="openSummaryModal('nights')" title="View night-by-night lodging audit">
           <span class="snapshot-k">Nights Covered</span>
           <span class="snapshot-v" id="side-nights-covered">--</span>
-        </div>
-        <div class="snapshot-row">
+        </button>
+        <button type="button" class="snapshot-row snapshot-row-btn" onclick="openSummaryModal('readiness')" title="View pre-trip checklist breakdown">
           <span class="snapshot-k">Readiness</span>
           <span class="snapshot-v" id="side-readiness">--</span>
-        </div>
-        <div id="side-status-pill" class="sidebar-status-pill is-valid">0 Conflicts</div>
+        </button>
+        <button type="button" id="side-status-pill" class="sidebar-status-pill is-valid" onclick="openSummaryModal('conflicts')" title="View full validation &amp; conflict audit">0 Conflicts</button>
         <button type="button" id="side-nyd-pill" class="sidebar-status-pill nyd-pill" onclick="openNotYetDoneModal()">Not Yet Done: 0</button>
         <button type="button" id="side-ai-pill" class="sidebar-status-pill" style="cursor:pointer; border:1px solid var(--outline-variant); background:var(--surface-container-low); color:var(--on-surface);" onclick="toggleAiDrawer()">Gemini AI Copilot</button>
         <div id="side-sync-badge" class="sync-badge">Local Storage</div>
@@ -1840,28 +2087,28 @@
         </div>
 
         <div class="kpi-grid">
-          <div class="figure-card" id="kpi-budget-card">
+          <div class="figure-card is-clickable" id="kpi-budget-card" role="button" tabindex="0" onclick="openSummaryModal('budget')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('budget');}" title="Click for itemized budget &amp; cap math">
             <span class="figure-label" id="kpi-spend-label">Active Spend vs. Cap</span>
             <span class="figure-value" id="kpi-total-spend">$0</span>
             <div class="budget-bar-track"><div class="budget-bar-fill" id="kpi-budget-bar" style="width:0%;"></div></div>
             <span class="figure-sub" id="kpi-cap-sub">Target Cap: $0</span>
           </div>
-          <div class="figure-card" id="kpi-remaining-card">
+          <div class="figure-card is-clickable" id="kpi-remaining-card" role="button" tabindex="0" onclick="openSummaryModal('budget')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('budget');}" title="Click for budget reserve &amp; category breakdown">
             <span class="figure-label">Remaining Buffer</span>
             <span class="figure-value" id="kpi-remaining">$0</span>
             <span class="figure-sub" id="kpi-remaining-sub">--</span>
           </div>
-          <div class="figure-card">
+          <div class="figure-card is-clickable" role="button" tabindex="0" onclick="openSummaryModal('budget')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('budget');}" title="Click for per-traveler cost split">
             <span class="figure-label" id="kpi-pp-label">Per Traveler</span>
             <span class="figure-value" id="kpi-per-person">$0</span>
             <span class="figure-sub" id="kpi-pp-sub">--</span>
           </div>
-          <div class="figure-card">
+          <div class="figure-card is-clickable" role="button" tabindex="0" onclick="openSummaryModal('drive')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('drive');}" title="Click for leg-by-leg drive hours &amp; fuel details">
             <span class="figure-label">Total Drive Hours</span>
             <span class="figure-value" id="kpi-drive-hours">0.0 hrs</span>
             <span class="figure-sub" id="kpi-row-count">0 milestones</span>
           </div>
-          <div class="figure-card is-ok" id="kpi-conflict-card">
+          <div class="figure-card is-ok is-clickable" id="kpi-conflict-card" role="button" tabindex="0" onclick="openSummaryModal('conflicts')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSummaryModal('conflicts');}" title="Click for full conflict &amp; validation check list">
             <span class="figure-label">Active Conflicts</span>
             <span class="figure-value" id="kpi-conflict-count">0</span>
             <span class="figure-sub" id="kpi-conflict-sub">--</span>
@@ -2366,15 +2613,20 @@
 
     <!-- Docked Right-Side Gemini Cloud Copilot Pane (Shrinks Main Workspace Width) -->
     <aside id="ai-side-pane" class="ai-side-pane" hidden aria-label="Gemini Expedition Copilot">
+      <div id="ai-resize-handle" class="ai-resize-handle" title="Drag left edge to resize Gemini pane"></div>
       <div class="ai-drawer-head">
         <div>
-          <div style="display:flex; align-items:center; gap:6px;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <span class="dossier-pill">Gemini Copilot</span>
             <span class="tag tag-ok" id="ai-backend-badge">Ready</span>
           </div>
           <h3 class="ai-drawer-title" id="ai-drawer-title">Expedition Copilot (Gemini)</h3>
         </div>
-        <div class="header-actions" style="gap:6px;">
+        <div class="header-actions" style="gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+          <button type="button" id="ai-vault-btn" class="btn btn-secondary btn-sm ro-allow" onclick="openVaultModal()" title="Open your private document folder &amp; duplicate checker">
+            <span>Vault (0)</span>
+          </button>
+          <button type="button" id="ai-wide-btn" class="btn btn-secondary btn-sm ro-allow" onclick="toggleAiPaneWide()" title="Toggle wider Gemini workspace">⤢</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="clearAiChat()">Clear</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="closeAiDrawer()" aria-label="Close Gemini Copilot">Hide</button>
         </div>
@@ -2382,21 +2634,33 @@
 
       <div class="ai-controls-bar">
         <div class="ai-controls-row">
-          <select id="ai-model-select" class="select ro-allow" style="flex:1; min-width:170px;" onchange="onAiConfigChange()" aria-label="Select Gemini model">
+          <select id="ai-model-select" class="select ro-allow" style="flex:1; min-width:160px;" onchange="onAiConfigChange()" aria-label="Select Gemini model">
             <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast · Recommended)</option>
             <option value="gemini-3-flash-preview">Gemini 3 Flash (Balanced)</option>
             <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Deep Reasoning)</option>
           </select>
+          <button type="button" id="ai-refresh-models-btn" class="btn btn-secondary btn-sm ro-allow" onclick="fetchAvailableGeminiModels(true)" title="Load all live models available to your Gemini key">↻</button>
           <span class="tag tag-slate" id="ai-mode-pill">Edit Mode</span>
         </div>
-        <div class="ai-controls-row" style="font-size:0.78rem; color:var(--on-surface-variant);">
-          <label class="checkbox-field" style="font-size:0.78rem;" title="Automatically send right after you finish speaking">
-            <input type="checkbox" id="ai-voice-autosend" class="ro-allow" checked onchange="onAiConfigChange()">
-            <span>Auto-send voice</span>
+        <div class="ai-controls-row" style="font-size:0.76rem; color:var(--on-surface-variant);">
+          <select id="ai-thinking-select" class="select ro-allow" style="width:auto; min-width:118px; padding:4px 8px; font-size:0.75rem;" onchange="onAiConfigChange()" title="Thinking depth for Gemini 3+ models">
+            <option value="">Think: Auto</option>
+            <option value="MINIMAL">Think: Minimal (Fastest)</option>
+            <option value="LOW">Think: Low</option>
+            <option value="MEDIUM">Think: Medium</option>
+            <option value="HIGH">Think: High (Deep)</option>
+          </select>
+          <label class="checkbox-field" style="font-size:0.76rem;" title="Search live web via Google Search instead of dashboard tools">
+            <input type="checkbox" id="ai-web-search-toggle" class="ro-allow" onchange="onAiConfigChange()">
+            <span>🌐 Web Search</span>
           </label>
-          <label class="checkbox-field" style="font-size:0.78rem;" title="Read Gemini answers aloud using browser speech synthesis">
+          <label class="checkbox-field" style="font-size:0.76rem;" title="Automatically send right after you finish speaking">
+            <input type="checkbox" id="ai-voice-autosend" class="ro-allow" checked onchange="onAiConfigChange()">
+            <span>Auto-voice</span>
+          </label>
+          <label class="checkbox-field" style="font-size:0.76rem;" title="Read Gemini answers aloud using browser speech synthesis">
             <input type="checkbox" id="ai-tts-toggle" class="ro-allow" onchange="onAiConfigChange()">
-            <span>Speak replies</span>
+            <span>Speak</span>
           </label>
         </div>
       </div>
@@ -2411,9 +2675,19 @@
 
       <div id="ai-chat-feed" class="ai-chat-feed" aria-live="polite"></div>
 
+      <div id="ai-doc-error" class="ai-doc-error" hidden role="alert">
+        <span id="ai-doc-error-text"></span>
+        <button type="button" class="ro-allow" style="background:none;border:none;color:var(--error);font-weight:700;cursor:pointer;" onclick="hideAiDocError()" aria-label="Dismiss error">✕</button>
+      </div>
+      <div id="ai-attach-tray" class="ai-attach-tray" hidden></div>
+
       <form class="ai-composer" onsubmit="handleAiChatSubmit(event)">
+        <input type="file" id="ai-file-input" class="ro-allow" hidden multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.eml,.csv,.md,.json" onchange="handleAiFileInputChange(this)">
         <div class="ai-composer-row">
-          <textarea id="ai-chat-input" class="ro-allow" placeholder="Type or click Mic to ask / update data (e.g. 'Update budget to $18,000')..." rows="2" onkeydown="handleAiInputKeydown(event)"></textarea>
+          <button type="button" id="ai-attach-btn" class="btn btn-secondary ai-mic-btn ro-allow" onclick="triggerAiFileUpload()" title="Attach PDF, screenshot, or flight email (.eml/.txt) — saved privately &amp; checked for duplicates" aria-label="Attach Document">
+            <i data-lucide="paperclip" aria-hidden="true"></i>
+          </button>
+          <textarea id="ai-chat-input" class="ro-allow" placeholder="Type, paste screenshot/email, or attach PDF/doc..." rows="2" onkeydown="handleAiInputKeydown(event)" onpaste="handleAiInputPaste(event)" oninput="autoGrowAiInput(this)"></textarea>
           <button type="button" id="ai-mic-btn" class="btn btn-secondary ai-mic-btn ro-allow" onclick="toggleAiVoiceInput()" title="Speak a question or data update" aria-label="Voice Mic Input">
             <i data-lucide="mic" aria-hidden="true"></i>
           </button>
@@ -2421,7 +2695,7 @@
           <button type="button" id="ai-stop-btn" class="btn btn-danger-ghost" hidden onclick="abortAiGeneration()">Stop</button>
         </div>
         <div class="ai-composer-meta">
-          <span id="ai-composer-hint">Type or use Mic · Syncs to your cloud profile · Undo on every edit</span>
+          <span id="ai-composer-hint">Sticky private chat · Drag/paste docs (duplicate-checked) · Undo on edits</span>
           <span>Enter to send</span>
         </div>
       </form>
@@ -2512,6 +2786,50 @@
     </div>
   </div>
 
+  <!-- Summary Telemetry & Conflict Drill-Down Modal -->
+  <div id="summary-detail-modal" class="modal-backdrop" hidden onclick="if(event.target===this) closeSummaryModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="summary-modal-title">
+      <div class="modal-head">
+        <div>
+          <span class="dossier-pill" id="summary-modal-pill">Audit Detail</span>
+          <strong id="summary-modal-title" style="font-family:var(--font-headline); font-size:1.25rem; margin-left:8px;">Summary Breakdown</strong>
+          <span id="summary-modal-badge" class="tag tag-slate" style="margin-left:8px;">--</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeSummaryModal()">Close</button>
+        </div>
+      </div>
+      <div class="modal-body" id="summary-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Private Per-Traveler Document Vault Modal -->
+  <div id="vault-modal" class="modal-backdrop" hidden onclick="if(event.target===this) closeVaultModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="vault-modal-title">
+      <div class="modal-head">
+        <div>
+          <span class="dossier-pill">Private Folder</span>
+          <strong id="vault-modal-title" style="font-family:var(--font-headline); font-size:1.25rem; margin-left:8px;">My Uploaded Documents</strong>
+          <span id="vault-modal-folder-tag" class="tag tag-slate" style="margin-left:8px;">Private</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAiFileUpload()">+ Upload Document</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeVaultModal()">Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="vault-modal-error" class="ai-doc-error" style="margin:0 0 8px;" hidden role="alert">
+          <span id="vault-modal-error-text"></span>
+          <button type="button" style="background:none;border:none;color:var(--error);font-weight:700;cursor:pointer;" onclick="hideAiDocError()">✕</button>
+        </div>
+        <p style="margin:0; font-size:0.86rem; color:var(--on-surface-variant);" id="vault-modal-desc">
+          Files you upload or paste are stored strictly in your own private folder. Other travelers cannot view or access them, and duplicate files or duplicate booking details are automatically blocked.
+        </p>
+        <div id="vault-modal-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Optional In-Page Gemini Search Modal -->
   <div id="gemini-api-modal" class="modal-backdrop" hidden onclick="if(event.target===this) closeGeminiApiModal()">
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="gemini-modal-title">
@@ -2561,6 +2879,9 @@
     const CLOUD_CFG_KEY = 'vacation_2027_cloud_cfg_v4';
     const GEMINI_KEY_STORAGE = 'vacation_2027_gemini_key_v4';
     const AI_CONFIG_STORAGE = 'tz2027_ai_config_v1';
+    const AI_CHAT_STORAGE_PREFIX = 'tz2027_ai_chat_v1_';
+    const AI_VAULT_STORAGE_PREFIX = 'tz2027_ai_vault_v1_';
+    const AI_PANE_WIDTH_KEY = 'tz2027_ai_pane_width_v1';
     const OSRM_CACHE_KEY = 'vacation_2027_osrm_tracks_v1';
     const SIDEBAR_COLLAPSED_KEY = 'vacation_2027_sidebar_collapsed';
     const MAP_CHANNEL_NAME = 'tanzania_2027_map_sync';
@@ -3161,6 +3482,9 @@
         await loadGroupDirectory();
         const desiredView = getInitialTabViewKey();
         await loadViewByKey(desiredView, myPlan);
+        loadStickyAiChat().catch(() => {});
+        loadUserDocuments().catch(() => {});
+        fetchAvailableGeminiModels(false).catch(() => {});
         return true;
       } catch (err) {
         showAuthGate(ALLOW_LOCAL_SEED_FALLBACK, err.message || 'Could not load cloud profile.');
@@ -4144,11 +4468,11 @@ Quotation Requirements:
           <span class="exp-v">${formatMoney(res.visasTotal)}</span>
           <span class="exp-sub">${formatMoney(s.visaPerPerson)}/person</span>
         </button>
-        <div class="exp-item is-total">
-          <span class="exp-k">All-In Total (${res.paxCount} Pax)</span>
+        <button type="button" class="exp-item is-total" onclick="openSummaryModal('budget')" title="Click for itemized cost &amp; per-traveler breakdown">
+          <span class="exp-k">All-In Total (${res.paxCount} Pax) ↗</span>
           <span class="exp-v">${formatMoney(res.grandTotalAllIn)}</span>
           <span class="exp-sub">${formatMoney(res.grandPerPerson)} / traveler</span>
-        </div>
+        </button>
       `;
     }
 
@@ -5509,6 +5833,222 @@ Quotation Requirements:
       switchTab(tabId);
     }
 
+    function closeSummaryModal() {
+      const m = document.getElementById('summary-detail-modal');
+      if (m) m.hidden = true;
+    }
+
+    function jumpFromSummaryModal(tabId) {
+      closeSummaryModal();
+      switchTab(tabId);
+    }
+
+    function openSummaryModal(kind) {
+      if (!appState) return;
+      const m = document.getElementById('summary-detail-modal');
+      const pill = document.getElementById('summary-modal-pill');
+      const title = document.getElementById('summary-modal-title');
+      const badge = document.getElementById('summary-modal-badge');
+      const body = document.getElementById('summary-modal-body');
+      if (!m || !body) return;
+
+      const s = appState.settings;
+      const res = runValidationEngine();
+
+      if (kind === 'conflicts') {
+        pill.textContent = 'Validation Audit';
+        title.textContent = 'Conflicts & Guardrail Checks';
+        if (res.conflicts.length === 0) {
+          badge.className = 'tag tag-green';
+          badge.textContent = '0 Conflicts · All Clear';
+          const checks = [
+            ['Budget Ceiling Compliance', `Active spend ${formatMoney(res.totalSpend)} is within ${formatMoney(res.maxBudget)} cap (${formatMoney(res.remaining)} reserve).`],
+            ['Overnight Accommodation Coverage', `${res.coveredNightsCount} of ${res.requiredNightsCount} expedition nights have an assigned lodge/camp.`],
+            ['Zero Double-Bookings ("Two Places at Once")', 'Every scheduled milestone time window is chronological with zero overlapping bookings.'],
+            ['Airport & 4x4 Transfer Buffers', `${s.destAirport} arrival clearance (${s.arrivalClearanceMins} min) and departure buffer (${s.departureBufferMins} min) satisfied.`],
+            ['Location Continuity', 'Each leg starts where the previous overnight stop ended — no teleportation gaps.'],
+            ['Daily Drive Fatigue Guardrail', `All milestones fit within your ${s.maxDailyDriveHours} hrs/day driving ceiling.`]
+          ];
+          body.innerHTML = `
+            <div class="validation-banner is-green" style="margin:0 0 12px;">
+              <h3 class="banner-title">All Automated Validation Checks Passed (0 Conflicts)</h3>
+              <p style="margin:0;font-size:0.88rem;color:var(--on-surface);">Because 0 issues were found, this list shows every guardrail that was automatically verified across your plan:</p>
+            </div>
+            <div class="summary-audit-list">
+              ${checks.map(([k, v]) => `
+                <div class="summary-audit-item is-ok">
+                  <div>
+                    <strong>${escapeHtml(k)}</strong>
+                    <div style="font-size:0.82rem;color:var(--on-surface-variant);">${escapeHtml(v)}</div>
+                  </div>
+                  <span class="tag tag-green">Verified</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="header-actions" style="margin-top:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('engine')">Open Schedule &amp; Budget Ledger ↗</button>
+            </div>`;
+        } else {
+          badge.className = 'tag tag-red';
+          badge.textContent = `${res.conflicts.length} Conflict${res.conflicts.length === 1 ? '' : 's'}`;
+          body.innerHTML = `
+            <div class="summary-audit-list">
+              ${res.conflicts.map(c => `
+                <div class="summary-audit-item is-bad">
+                  <div>
+                    <strong style="color:var(--error);">${escapeHtml(c.type)}</strong>
+                    <div style="font-size:0.84rem;color:var(--on-surface);">${escapeHtml(c.detail)}</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('engine')">Fix in Tab 04 ↗</button>
+                </div>
+              `).join('')}
+            </div>`;
+        }
+      } else if (kind === 'nights') {
+        pill.textContent = 'Lodging Audit';
+        title.textContent = 'Night-by-Night Coverage';
+        const missingCount = res.nightAudit.filter(n => n.status === 'missing').length;
+        const dblCount = res.nightAudit.filter(n => n.status === 'double').length;
+        badge.className = (missingCount + dblCount === 0) ? 'tag tag-green' : 'tag tag-red';
+        badge.textContent = `${res.coveredNightsCount}/${res.requiredNightsCount} Nights`;
+        body.innerHTML = `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="tag tag-green">${res.paidNights} Paid</span>
+            <span class="tag tag-slate">${res.reservedNights} Reserved</span>
+            <span class="tag tag-warn">${res.plannedNights} Planned</span>
+            ${missingCount ? `<span class="tag tag-red">${missingCount} Missing</span>` : ''}
+            ${dblCount ? `<span class="tag tag-red">${dblCount} Double-Booked</span>` : ''}
+          </div>
+          <div class="summary-audit-list">
+            ${res.nightAudit.map(n => {
+              const rowsForDate = appState.rows.filter(r => r.overnightStay && r.date === n.date);
+              const stayNames = rowsForDate.map(r => `${r.toLocation || r.leg} (${r.bookingStatus}, ${formatMoney(r.accomm)})`).join(' · ');
+              const cls = n.status === 'ok' ? 'is-ok' : 'is-bad';
+              const tag = n.status === 'ok' ? '<span class="tag tag-green">Covered</span>' : (n.status === 'double' ? '<span class="tag tag-red">Double Booked</span>' : '<span class="tag tag-red">Missing Stay</span>');
+              return `<div class="summary-audit-item ${cls}">
+                <div>
+                  <strong>${escapeHtml(formatShortDate(n.date))} (${escapeHtml(n.date)})</strong>
+                  <div style="font-size:0.82rem;color:var(--on-surface-variant);">${escapeHtml(stayNames || 'No overnight lodging row covers this date yet.')}</div>
+                </div>
+                ${tag}
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="header-actions" style="margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('engine')">Edit Lodging Rows in Tab 04 ↗</button>
+          </div>`;
+      } else if (kind === 'budget') {
+        pill.textContent = 'Financial Ledger';
+        title.textContent = 'Itemized Cost & Cap Math';
+        badge.className = res.remaining >= 0 ? 'tag tag-green' : 'tag tag-red';
+        badge.textContent = res.remaining >= 0 ? `${formatMoney(res.remaining)} Reserve` : `${formatMoney(Math.abs(res.remaining))} Over Cap`;
+        const f = res.fuelEst;
+        const lines = [
+          ['Flights (' + s.originAirport + ' ⇄ ' + s.destAirport + ')', formatMoney(res.flightsTotal), s.includeFlightsInCap ? 'Included in Cap' : 'Excluded from Cap (still in All-In)'],
+          [`4x4 Safari Cruiser (${res.rentalDays} days)`, formatMoney(res.carEstCost), (res.selectedOp ? res.selectedOp.name : 'Selected Operator') + (s.syncOperatorRate ? ' · Included in Cap' : ' · Excluded from Cap')],
+          [`Estimated ${s.fuelType} Fuel`, formatMoney(f.totalUsd), `${Math.round(f.totalKm)} km · ${Math.round(f.liters)} L @ ${Number(s.fuelPriceTzs || 0).toLocaleString()} TZS/L (${Math.round(f.totalTzs).toLocaleString()} TZS)`],
+          ['Nightly Accommodations Total', formatMoney(res.totalAccomm), `${res.coveredNightsCount}/${res.requiredNightsCount} nights covered · ${s.rooms} rooms/tents`],
+          ['Park Gates, Crater & Activities', formatMoney(res.totalTransit), 'TANAPA park fees, Ngorongoro crater & excursion fees'],
+          [`Entry Visas (${res.paxCount} Travelers)`, formatMoney(res.visasTotal), `${formatMoney(s.visaPerPerson)} per person (${s.includeVisasInCap ? 'Included in Cap' : 'Excluded from Cap'})`],
+          [`Contingency Buffer (${s.contingencyPct}%)`, formatMoney(res.contingencyCost), 'Applied to active cap subtotal'],
+          ['Active Spend (Tested Against Cap)', formatMoney(res.totalSpend), `Target Cap: ${formatMoney(res.maxBudget)}`],
+          ['All-In Grand Total (All Categories)', formatMoney(res.grandTotalAllIn), `${formatMoney(res.grandPerPerson)} per traveler (${res.paxCount} Pax)`]
+        ];
+        body.innerHTML = `
+          <div class="summary-audit-list">
+            ${lines.map(([label, amt, sub], idx) => `
+              <div class="summary-audit-item ${idx >= 7 ? 'is-ok' : ''}">
+                <div>
+                  <strong>${escapeHtml(label)}</strong>
+                  <div style="font-size:0.8rem;color:var(--on-surface-variant);">${escapeHtml(sub)}</div>
+                </div>
+                <strong style="font-family:var(--font-headline); font-size:1.05rem;">${escapeHtml(amt)}</strong>
+              </div>
+            `).join('')}
+          </div>
+          <div class="header-actions" style="margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('engine')">Open Budget Ledger (Tab 04) ↗</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('settings')">Adjust Cap &amp; Fuel Rules (Tab 06) ↗</button>
+          </div>`;
+      } else if (kind === 'party') {
+        pill.textContent = 'Roster';
+        title.textContent = 'Travelers & Document Readiness';
+        const paxList = Array.isArray(s.passengers) ? s.passengers : [];
+        badge.className = 'tag tag-slate';
+        badge.textContent = `${paxList.length} Travelers`;
+        body.innerHTML = `
+          <div class="summary-audit-list">
+            ${paxList.map(p => {
+              const flags = ['ticket', 'passport', 'visa', 'vaccines', 'insurance'];
+              const done = flags.filter(k => !!p[k]).length;
+              const missing = flags.filter(k => !p[k]);
+              return `<div class="summary-audit-item ${done === 5 ? 'is-ok' : ''}">
+                <div>
+                  <strong>${escapeHtml(p.name)}</strong> <span class="tag tag-slate">${escapeHtml(p.type || 'Adult')}</span>
+                  <div style="font-size:0.8rem;color:var(--on-surface-variant);">${done === 5 ? 'All 5 essentials confirmed' : 'Missing: ' + escapeHtml(missing.join(', '))}</div>
+                </div>
+                <span class="tag ${done === 5 ? 'tag-green' : 'tag-warn'}">${done}/5 Ready</span>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="header-actions" style="margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('flight')">Manage Travelers &amp; Flights (Tab 02) ↗</button>
+          </div>`;
+      } else if (kind === 'readiness') {
+        pill.textContent = 'Checklist';
+        title.textContent = 'Pre-Trip Readiness Breakdown';
+        const items = appState.masterChecklist || [];
+        const done = items.filter(x => x.done).length;
+        const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+        badge.className = done === items.length ? 'tag tag-green' : 'tag tag-warn';
+        badge.textContent = `${done}/${items.length} (${pct}%)`;
+        const byCat = {};
+        items.forEach(it => {
+          const cat = it.cat || 'General';
+          if (!byCat[cat]) byCat[cat] = { total: 0, done: 0 };
+          byCat[cat].total++;
+          if (it.done) byCat[cat].done++;
+        });
+        body.innerHTML = `
+          <div class="summary-audit-list">
+            ${Object.entries(byCat).map(([cat, st]) => `
+              <div class="summary-audit-item ${st.done === st.total ? 'is-ok' : ''}">
+                <div>
+                  <strong>${escapeHtml(cat)}</strong>
+                  <div style="font-size:0.8rem;color:var(--on-surface-variant);">${st.total - st.done} remaining out of ${st.total}</div>
+                </div>
+                <span class="tag ${st.done === st.total ? 'tag-green' : 'tag-warn'}">${st.done}/${st.total} Done</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="header-actions" style="margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('checklist')">Open Readiness Checklist (Tab 05) ↗</button>
+          </div>`;
+      } else if (kind === 'drive') {
+        pill.textContent = 'Route Telemetry';
+        title.textContent = 'Drive Hours & Distance by Leg';
+        badge.className = 'tag tag-slate';
+        badge.textContent = `${res.totalDriveHours.toFixed(1)} hrs Total`;
+        body.innerHTML = `
+          <div class="summary-audit-list">
+            ${(appState.routeLegs || []).map((lg, idx) => `
+              <div class="summary-audit-item">
+                <div>
+                  <strong>${escapeHtml(lg.leg)}: ${escapeHtml(lg.dest)}</strong>
+                  <div style="font-size:0.8rem;color:var(--on-surface-variant);">${escapeHtml(lg.dateRange)} · ${Number(lg.km) || 0} km (${Number(lg.miles) || 0} mi) · ${escapeHtml(lg.driveHoursLabel || '--')}</div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="closeSummaryModal(); openLegMapModal(${idx});">Map ↗</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="header-actions" style="margin-top:12px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromSummaryModal('route')">Open Route Overview (Tab 01) ↗</button>
+          </div>`;
+      }
+
+      m.hidden = false;
+    }
+
     // =========================================================================
     // RIGHT-CLICK CONTEXT-AWARE GEMINI & WEB SEARCH POP-OUT
     // =========================================================================
@@ -5543,8 +6083,9 @@ Quotation Requirements:
 
       const isAllowedTarget = (target) => {
         if (!target || !target.closest) return true;
-        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-side-pane, #ctx-menu, .sidebar, .top-header, #auth-gate')) return true;
+        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-side-pane, #ctx-menu, .sidebar, .top-header, #auth-gate, #summary-detail-modal, #vault-modal, #top-expenditure-strip')) return true;
         if (target.closest('#admin-control-card')) return true;
+        if (target.closest('.figure-card.is-clickable')) return true;
         // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
         if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #layer-osm, #layer-topo, #layer-sat, #map-show-circuit, #map-show-fuel, #map-gmaps-pin-link')) return true;
         if (target.closest('button[onclick*="popOutMapWindow"], button[onclick*="closeLegMapModal"], button[onclick*="openLegMapModal"]')) return true;
@@ -5651,7 +6192,11 @@ Quotation Requirements:
     function handleCustomContextMenu(e) {
       if (!appState || e.shiftKey) return;
       const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+      // Preserve native Copy/Paste browser context menu inside Gemini pane, modals, or whenever user highlighted text
+      if (e.target && e.target.closest && e.target.closest('#ai-side-pane, #summary-detail-modal, #vault-modal, #nyd-modal, #gemini-api-modal')) return;
+      const selStr = (window.getSelection && window.getSelection().toString().trim()) || '';
+      if (selStr.length > 0) return;
 
       e.preventDefault();
       activeCtxData = extractRightClickContext(e.target);
@@ -5789,6 +6334,9 @@ Quotation Requirements:
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeContextMenu();
+        closeSummaryModal();
+        closeVaultModal();
+        closeNotYetDoneModal();
         const aiPane = document.getElementById('ai-side-pane');
         if (aiPane && !aiPane.hidden) closeAiDrawer();
       }
@@ -5796,18 +6344,28 @@ Quotation Requirements:
     window.addEventListener('scroll', closeContextMenu, true);
 
     // =========================================================================
-    // CLOUD GEMINI EXPEDITION COPILOT (DOCKED SIDE PANE + VOICE + 10 LIVE TOOLS)
+    // CLOUD GEMINI EXPEDITION COPILOT (STICKY CHAT + MARKDOWN + PRIVATE VAULT)
     // =========================================================================
     let aiConfig = {
       modelId: 'gemini-3.5-flash-lite',
+      thinkingLevel: '',
+      useWebSearch: false,
       voiceAutoSend: true,
       speakReplies: false
     };
     let aiGenerating = false;
     let aiAbortController = null;
     let aiChatHistory = []; // Gemini contents format: [{ role: 'user'|'model', parts: [...] }]
+    let aiStickyMessages = []; // Persisted display + minimal turn transcript
+    let aiAvailableModels = [];
     let aiUndoStack = {};
     let aiUndoSeq = 1;
+    let aiStickySaveTimer = null;
+
+    // Private per-user document vault & pending attachments
+    let userDocuments = [];
+    let pendingAiAttachments = [];
+    const ALLOWED_THINKING_LEVELS = new Set(['', 'MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
 
     // Voice recognition / audio recording state
     let aiListening = false;
@@ -5820,9 +6378,14 @@ Quotation Requirements:
       try {
         const raw = localStorage.getItem(AI_CONFIG_STORAGE);
         if (raw) aiConfig = Object.assign({}, aiConfig, JSON.parse(raw));
-        if (!['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.1-pro-preview'].includes(aiConfig.modelId)) {
+        const m = String(aiConfig.modelId || '');
+        if (!/^gemini-/i.test(m) || /gemini-(1\.|2\.0|2\.5-flash)/i.test(m)) {
           aiConfig.modelId = 'gemini-3.5-flash-lite';
         }
+        if (!ALLOWED_THINKING_LEVELS.has(String(aiConfig.thinkingLevel || ''))) {
+          aiConfig.thinkingLevel = '';
+        }
+        aiConfig.useWebSearch = !!aiConfig.useWebSearch;
       } catch (e) {}
     }
 
@@ -5832,9 +6395,22 @@ Quotation Requirements:
 
     function renderAiSettingsInputs() {
       const sel = document.getElementById('ai-model-select');
+      const thinkEl = document.getElementById('ai-thinking-select');
+      const webEl = document.getElementById('ai-web-search-toggle');
       const autoEl = document.getElementById('ai-voice-autosend');
       const ttsEl = document.getElementById('ai-tts-toggle');
-      if (sel) sel.value = aiConfig.modelId || 'gemini-3.5-flash-lite';
+      if (sel) {
+        const targetVal = aiConfig.modelId || 'gemini-3.5-flash-lite';
+        if (!Array.from(sel.options).some(o => o.value === targetVal)) {
+          const opt = document.createElement('option');
+          opt.value = targetVal;
+          opt.textContent = targetVal;
+          sel.appendChild(opt);
+        }
+        sel.value = targetVal;
+      }
+      if (thinkEl) thinkEl.value = aiConfig.thinkingLevel || '';
+      if (webEl) webEl.checked = !!aiConfig.useWebSearch;
       if (autoEl) autoEl.checked = aiConfig.voiceAutoSend !== false;
       if (ttsEl) ttsEl.checked = !!aiConfig.speakReplies;
       updateAiModeBadge();
@@ -5842,9 +6418,13 @@ Quotation Requirements:
 
     function onAiConfigChange() {
       const sel = document.getElementById('ai-model-select');
+      const thinkEl = document.getElementById('ai-thinking-select');
+      const webEl = document.getElementById('ai-web-search-toggle');
       const autoEl = document.getElementById('ai-voice-autosend');
       const ttsEl = document.getElementById('ai-tts-toggle');
       if (sel) aiConfig.modelId = sel.value;
+      if (thinkEl) aiConfig.thinkingLevel = thinkEl.value;
+      if (webEl) aiConfig.useWebSearch = !!webEl.checked;
       if (autoEl) aiConfig.voiceAutoSend = !!autoEl.checked;
       if (ttsEl) aiConfig.speakReplies = !!ttsEl.checked;
       saveAiConfig();
@@ -5859,6 +6439,7 @@ Quotation Requirements:
       const setTag = document.getElementById('settings-ai-status-tag');
       const sendBtn = document.getElementById('ai-send-btn');
       const stopBtn = document.getElementById('ai-stop-btn');
+      const input = document.getElementById('ai-chat-input');
 
       const hasCloud = !!(cloudConfig.enabled && supabaseClient && currentUser);
       let hasLocalKey = false;
@@ -5883,14 +6464,143 @@ Quotation Requirements:
         }
       }
       if (modePill) {
-        modePill.textContent = isReadOnlyView ? `Read-Only (${activeViewOwnerName})` : 'Edit Mode';
-        modePill.className = isReadOnlyView ? 'tag tag-warn' : 'tag tag-ok';
+        if (aiConfig.useWebSearch) {
+          modePill.textContent = 'Web Search';
+          modePill.className = 'tag tag-slate';
+        } else if (isReadOnlyView) {
+          modePill.textContent = `Read-Only (${activeViewOwnerName})`;
+          modePill.className = 'tag tag-warn';
+        } else {
+          modePill.textContent = 'Edit Mode';
+          modePill.className = 'tag tag-ok';
+        }
+      }
+      if (input) {
+        input.placeholder = aiConfig.useWebSearch
+          ? 'Ask live Google Search (lodges, visa updates, weather, flights)...'
+          : 'Type, paste screenshot/email, or attach PDF/doc...';
       }
       if (hLbl) hLbl.textContent = aiGenerating ? 'Gemini Thinking...' : 'Gemini AI';
       if (sPill) sPill.textContent = isReadOnlyView ? 'Gemini AI (Read-Only)' : 'Gemini AI Copilot';
       if (setTag) setTag.textContent = hasCloud ? 'Gemini Edge Ready' : (hasLocalKey ? 'Personal Key' : 'Not Connected');
       if (sendBtn) sendBtn.disabled = aiGenerating;
       if (stopBtn) stopBtn.hidden = !aiGenerating;
+    }
+
+    function applyAiPaneWidth(px) {
+      const clamped = Math.max(340, Math.min(780, Math.round(Number(px) || 440)));
+      document.documentElement.style.setProperty('--ai-pane-width', `${clamped}px`);
+      try { localStorage.setItem(AI_PANE_WIDTH_KEY, String(clamped)); } catch (e) {}
+      const wideBtn = document.getElementById('ai-wide-btn');
+      if (wideBtn) wideBtn.textContent = clamped >= 580 ? '⤡' : '⤢';
+      if (budgetChartInstance) budgetChartInstance.resize();
+      if (modalMap) modalMap.invalidateSize();
+    }
+
+    function toggleAiPaneWide() {
+      const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--ai-pane-width'), 10) || 440;
+      applyAiPaneWidth(cur >= 580 ? 440 : 660);
+    }
+
+    function initAiPaneResizer() {
+      if (initAiPaneResizer._done) return;
+      initAiPaneResizer._done = true;
+      try {
+        const saved = parseInt(localStorage.getItem(AI_PANE_WIDTH_KEY) || '', 10);
+        if (saved >= 340 && saved <= 780) applyAiPaneWidth(saved);
+      } catch (e) {}
+
+      const handle = document.getElementById('ai-resize-handle');
+      if (!handle) return;
+      let dragging = false;
+      handle.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        handle.classList.add('is-dragging');
+        document.body.style.cursor = 'ew-resize';
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = window.innerWidth - e.clientX;
+        applyAiPaneWidth(w);
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove('is-dragging');
+        document.body.style.cursor = '';
+      });
+    }
+
+    function autoGrowAiInput(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.min(160, Math.max(44, el.scrollHeight)) + 'px';
+    }
+
+    async function fetchAvailableGeminiModels(showFeedback = false) {
+      const btn = document.getElementById('ai-refresh-models-btn');
+      if (btn) btn.disabled = true;
+      try {
+        let models = [];
+        if (cloudConfig.enabled && supabaseClient && currentUser) {
+          const { data: sessData } = await supabaseClient.auth.getSession();
+          const token = sessData && sessData.session ? sessData.session.access_token : '';
+          if (token) {
+            const edgeUrl = `${cloudConfig.supabaseUrl.trim().replace(/\/+$/, '')}/functions/v1/gemini-chat`;
+            const resp = await fetch(edgeUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                'apikey': cloudConfig.supabaseAnonKey.trim()
+              },
+              body: JSON.stringify({ action: 'listModels' })
+            });
+            const data = await resp.json();
+            if (resp.ok && Array.isArray(data.models) && data.models.length) {
+              models = data.models;
+            }
+          }
+        } else {
+          let apiKey = '';
+          try { apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim(); } catch (e) {}
+          if (apiKey) {
+            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`);
+            const data = await resp.json();
+            if (resp.ok && Array.isArray(data.models)) {
+              models = data.models
+                .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                .map(m => ({ id: String(m.name || '').replace(/^models\//, ''), displayName: m.displayName || m.name }))
+                .filter(m => /^gemini-/i.test(m.id) && !/(embedding|aqa|imagen|veo|tts|audio|live-|gemini-1\.|gemini-2\.0|gemini-2\.5-flash)/i.test(m.id));
+            }
+          }
+        }
+
+        if (models.length) {
+          aiAvailableModels = models;
+          const sel = document.getElementById('ai-model-select');
+          if (sel) {
+            const current = aiConfig.modelId || 'gemini-3.5-flash-lite';
+            sel.innerHTML = models.map(m => {
+              const label = m.id === 'gemini-3.5-flash-lite' ? `${m.displayName || m.id} (Recommended)` : (m.displayName || m.id);
+              return `<option value="${escapeHtml(m.id)}">${escapeHtml(label)}</option>`;
+            }).join('');
+            if (!models.some(m => m.id === current)) {
+              aiConfig.modelId = models[0].id;
+              saveAiConfig();
+            }
+            sel.value = aiConfig.modelId;
+          }
+          if (showFeedback) showToast(`Loaded ${models.length} live Gemini models.`);
+        } else if (showFeedback) {
+          showToast('Using default Gemini 3 models (redeploy gemini-chat Edge Function for live model discovery).');
+        }
+      } catch (err) {
+        if (showFeedback) showToast('Could not refresh models: ' + (err.message || err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function openAiDrawer() {
@@ -5900,8 +6610,11 @@ Quotation Requirements:
       pane.hidden = false;
       if (shell) shell.classList.add('is-ai-open');
       renderAiSettingsInputs();
-      if (document.getElementById('ai-chat-feed').children.length === 0) {
-        renderAiWelcomeMessage();
+      renderAiAttachTray();
+      const feed = document.getElementById('ai-chat-feed');
+      if (feed && feed.children.length === 0) {
+        if (aiStickyMessages.length > 0) renderStickyChatHistory();
+        else renderAiWelcomeMessage();
       }
       if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
       setTimeout(() => {
@@ -5936,16 +6649,215 @@ Quotation Requirements:
       if (!feed) return;
       feed.innerHTML = '';
       appendAiMessageElement('assistant',
-        'Hello! I am your Gemini Expedition Copilot — docked beside your dashboard so you can watch changes update live.\n\n' +
-        '• Type or click the Mic icon below to ask questions ("Are there any conflicts?") or update data by voice ("Update the budget cap to $18,000").\n' +
-        '• Every edit updates your cloud profile with a 1-click Undo button.\n' +
-        '• When viewing another traveler\'s plan, I automatically lock into Read-Only Spectator mode.'
+        'Hello! I am your **Gemini Expedition Copilot** — docked beside your dashboard so you can watch changes update live.\n\n' +
+        '- **Sticky Private Chat:** Your conversation stays saved even if you close or refresh the window.\n' +
+        '- **Attach or Paste Docs (`📎` / `Ctrl+V`):** Drop flight confirmation emails, PDFs, or screenshots into your private folder (duplicates are automatically blocked).\n' +
+        '- **Live Edits & Web Search:** Toggle **🌐 Web Search** for live hotel/flight research, or ask me in **Edit Mode** to update your dashboard with 1-click Undo.',
+        { skipCopy: true }
       );
     }
 
-    function clearAiChat() {
+    function getStickyChatStorageKey() {
+      const email = currentUser && currentUser.email ? currentUser.email.toLowerCase().trim() : 'local';
+      return AI_CHAT_STORAGE_PREFIX + email;
+    }
+
+    function renderStickyChatHistory() {
+      const feed = document.getElementById('ai-chat-feed');
+      if (!feed) return;
+      if (!aiStickyMessages.length) {
+        renderAiWelcomeMessage();
+        return;
+      }
+      feed.innerHTML = '';
       aiChatHistory = [];
+      aiStickyMessages.forEach(msg => {
+        if (msg.role === 'user') {
+          appendAiMessageElement('user', msg.displayText || msg.text || '', {
+            attachmentNames: msg.attachmentNames || []
+          });
+          aiChatHistory.push({ role: 'user', parts: [{ text: msg.text || msg.displayText || '' }] });
+        } else {
+          appendAiMessageElement('assistant', msg.text || '', {
+            toolLogs: msg.toolLogs || [],
+            groundingSources: msg.groundingSources || []
+          });
+          aiChatHistory.push({ role: 'model', parts: [{ text: msg.text || '' }] });
+        }
+      });
+    }
+
+    async function loadStickyAiChat() {
+      const key = getStickyChatStorageKey();
+      let localMsgs = [];
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed)) localMsgs = parsed;
+      } catch (e) {}
+
+      if (localMsgs.length) {
+        aiStickyMessages = localMsgs.slice(-60);
+        renderStickyChatHistory();
+      }
+
+      if (cloudConfig.enabled && supabaseClient && currentUser) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('user_ai_chats')
+            .select('messages, updated_at')
+            .eq('user_id', currentUser.id)
+            .maybeSingle();
+          if (!error && data && Array.isArray(data.messages) && data.messages.length) {
+            aiStickyMessages = data.messages.slice(-60);
+            try { localStorage.setItem(key, JSON.stringify(aiStickyMessages)); } catch (e) {}
+            renderStickyChatHistory();
+          }
+        } catch (e) {}
+      }
+    }
+
+    function saveStickyAiChat() {
+      aiStickyMessages = aiStickyMessages.slice(-60);
+      try {
+        localStorage.setItem(getStickyChatStorageKey(), JSON.stringify(aiStickyMessages));
+      } catch (e) {}
+      if (!cloudConfig.enabled || !supabaseClient || !currentUser) return;
+      clearTimeout(aiStickySaveTimer);
+      aiStickySaveTimer = setTimeout(async () => {
+        try {
+          await supabaseClient.from('user_ai_chats').upsert({
+            user_id: currentUser.id,
+            email: (currentUser.email || '').toLowerCase(),
+            messages: aiStickyMessages,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'user_id' });
+        } catch (e) {}
+      }, 350);
+    }
+
+    async function clearAiChat() {
+      if (aiStickyMessages.length > 0 && !confirm('Clear your saved Gemini conversation history?')) return;
+      aiChatHistory = [];
+      aiStickyMessages = [];
+      try { localStorage.removeItem(getStickyChatStorageKey()); } catch (e) {}
       renderAiWelcomeMessage();
+      if (cloudConfig.enabled && supabaseClient && currentUser) {
+        try {
+          await supabaseClient.from('user_ai_chats').delete().eq('user_id', currentUser.id);
+        } catch (e) {}
+      }
+      showToast('Gemini chat cleared.');
+    }
+
+    function renderAiMarkdown(rawText) {
+      let src = String(rawText || '');
+      const codeBlocks = [];
+      src = src.replace(/```([a-z0-9_-]*)\n([\s\S]*?)```/gi, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
+        return `\u0000CODEBLOCK_${idx}\u0000`;
+      });
+
+      const formatInline = (line) => {
+        let s = escapeHtml(line);
+        s = s.replace(/`([^`\n]+)`/g, (_, c) => `<code>${c}</code>`);
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, lbl, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${lbl}</a>`);
+        s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)]+)/g, (_, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+        s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+        return s;
+      };
+
+      const lines = src.split(/\r?\n/);
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+        if (!trimmed) { i++; continue; }
+
+        const cbMatch = trimmed.match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
+        if (cbMatch) {
+          out.push(codeBlocks[Number(cbMatch[1])] || '');
+          i++;
+          continue;
+        }
+
+        // Markdown table
+        if (trimmed.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) {
+          const parseRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+          const headers = parseRow(lines[i]);
+          i += 2;
+          const bodyRows = [];
+          while (i < lines.length && lines[i].trim().includes('|')) {
+            bodyRows.push(parseRow(lines[i]));
+            i++;
+          }
+          out.push(`<table><thead><tr>${headers.map(h => `<th>${formatInline(h)}</th>`).join('')}</tr></thead><tbody>${bodyRows.map(r => `<tr>${r.map(c => `<td>${formatInline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+          continue;
+        }
+
+        // Headings
+        const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          const tag = hMatch[1].length <= 2 ? 'h3' : 'h4';
+          out.push(`<${tag}>${formatInline(hMatch[2])}</${tag}>`);
+          i++;
+          continue;
+        }
+
+        // Bullet list
+        if (/^(?:[-*•])\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^(?:[-*•])\s+/.test(lines[i].trim())) {
+            items.push(`<li>${formatInline(lines[i].trim().replace(/^(?:[-*•])\s+/, ''))}</li>`);
+            i++;
+          }
+          out.push(`<ul>${items.join('')}</ul>`);
+          continue;
+        }
+
+        // Numbered list
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+            items.push(`<li>${formatInline(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>`);
+            i++;
+          }
+          out.push(`<ol>${items.join('')}</ol>`);
+          continue;
+        }
+
+        // Paragraph
+        const pLines = [];
+        while (i < lines.length) {
+          const t = lines[i].trim();
+          if (!t || /^(#{1,4}\s+|[-*•]\s+|\d+\.\s+|\u0000CODEBLOCK_)/.test(t)) break;
+          if (t.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) break;
+          pLines.push(formatInline(lines[i]));
+          i++;
+        }
+        out.push(`<p>${pLines.join('<br>')}</p>`);
+      }
+
+      return out.join('').replace(/\u0000CODEBLOCK_(\d+)\u0000/g, (_, idx) => codeBlocks[Number(idx)] || '');
+    }
+
+    async function copyAiMessageText(rawText, btnEl) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(String(rawText || ''));
+        }
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = 'Copied ✓';
+          setTimeout(() => { btnEl.textContent = orig; }, 1600);
+        }
+        showToast('Copied response to clipboard.');
+      } catch (e) {
+        showToast('Select the text and press Ctrl+C to copy.');
+      }
     }
 
     function appendAiMessageElement(role, text, opts = {}) {
@@ -5953,6 +6865,18 @@ Quotation Requirements:
       if (!feed) return null;
       const wrap = document.createElement('div');
       wrap.className = `ai-msg is-${role}`;
+
+      if (opts.attachmentNames && opts.attachmentNames.length) {
+        const chips = document.createElement('div');
+        chips.className = 'ai-tool-chips';
+        opts.attachmentNames.forEach(name => {
+          const chip = document.createElement('span');
+          chip.className = 'ai-tool-chip';
+          chip.textContent = `📎 ${name}`;
+          chips.appendChild(chip);
+        });
+        wrap.appendChild(chips);
+      }
 
       if (opts.toolLogs && opts.toolLogs.length) {
         const chips = document.createElement('div');
@@ -5970,10 +6894,48 @@ Quotation Requirements:
 
       const bubble = document.createElement('div');
       bubble.className = 'ai-msg-bubble';
-      bubble.textContent = text || '';
+      if (role === 'assistant') {
+        bubble.innerHTML = renderAiMarkdown(text || '');
+      } else {
+        bubble.textContent = text || '';
+      }
       wrap.appendChild(bubble);
 
-      if (opts.undoId) {
+      if (opts.groundingSources && opts.groundingSources.length) {
+        const sRow = document.createElement('div');
+        sRow.className = 'ai-sources-row';
+        opts.groundingSources.slice(0, 6).forEach(src => {
+          const a = document.createElement('a');
+          a.className = 'ai-source-chip';
+          a.href = src.uri;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = `🔗 ${src.title || src.uri}`;
+          sRow.appendChild(a);
+        });
+        wrap.appendChild(sRow);
+      }
+
+      if (role === 'assistant' && !opts.skipCopy) {
+        const actionsRow = document.createElement('div');
+        actionsRow.className = 'ai-msg-actions';
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'ai-copy-btn ro-allow';
+        copyBtn.textContent = 'Copy';
+        copyBtn.onclick = () => copyAiMessageText(text || '', copyBtn);
+        actionsRow.appendChild(copyBtn);
+
+        if (opts.undoId) {
+          const undoBtn = document.createElement('button');
+          undoBtn.type = 'button';
+          undoBtn.className = 'btn btn-secondary btn-sm';
+          undoBtn.textContent = 'Undo Changes';
+          undoBtn.onclick = () => undoAiMutation(opts.undoId, undoBtn);
+          actionsRow.appendChild(undoBtn);
+        }
+        wrap.appendChild(actionsRow);
+      } else if (opts.undoId) {
         const row = document.createElement('div');
         row.className = 'ai-undo-row';
         const btn = document.createElement('button');
@@ -5988,6 +6950,476 @@ Quotation Requirements:
       feed.appendChild(wrap);
       feed.scrollTop = feed.scrollHeight;
       return { wrap, bubble };
+    }
+
+    // -------------------------------------------------------------------------
+    // PRIVATE PER-USER DOCUMENT VAULT & DUPLICATE CHECKER
+    // -------------------------------------------------------------------------
+    function getVaultStorageKey() {
+      const email = currentUser && currentUser.email ? currentUser.email.toLowerCase().trim() : 'local';
+      return AI_VAULT_STORAGE_PREFIX + email;
+    }
+
+    function updateVaultButtonBadge() {
+      const btn = document.getElementById('ai-vault-btn');
+      if (btn) btn.innerHTML = `<span>Vault (${userDocuments.length})</span>`;
+      const fTag = document.getElementById('vault-modal-folder-tag');
+      if (fTag) {
+        const owner = (currentProfile && currentProfile.display_name) || (currentUser && currentUser.email) || 'Local Private';
+        fTag.textContent = `${owner}'s Private Folder`;
+      }
+    }
+
+    function showAiDocError(msg) {
+      const paneBox = document.getElementById('ai-doc-error');
+      const paneTxt = document.getElementById('ai-doc-error-text');
+      if (paneBox && paneTxt) {
+        paneTxt.textContent = msg;
+        paneBox.hidden = false;
+      }
+      const modBox = document.getElementById('vault-modal-error');
+      const modTxt = document.getElementById('vault-modal-error-text');
+      if (modBox && modTxt) {
+        modTxt.textContent = msg;
+        modBox.hidden = false;
+      }
+      showToast(msg, 5200);
+    }
+
+    function hideAiDocError() {
+      const paneBox = document.getElementById('ai-doc-error');
+      if (paneBox) paneBox.hidden = true;
+      const modBox = document.getElementById('vault-modal-error');
+      if (modBox) modBox.hidden = true;
+    }
+
+    async function sha256Hex(arrayBuffer) {
+      if (window.crypto && window.crypto.subtle) {
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', arrayBuffer);
+        return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      // Fallback hash only if WebCrypto unavailable (e.g., plain HTTP)
+      const bytes = new Uint8Array(arrayBuffer);
+      let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+      for (let i = 0; i < bytes.length; i++) {
+        h1 = Math.imul(h1 ^ bytes[i], 0x01000193);
+        h2 = Math.imul(h2 ^ bytes[i], 0x85ebca6b);
+      }
+      return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0') + '_' + bytes.length;
+    }
+
+    function extractInfoFingerprint(rawText) {
+      const txt = String(rawText || '').toUpperCase();
+      const tokens = new Set();
+      const confRe = /\b(?:PNR|CONF(?:IRMATION)?|BOOKING(?:\s*(?:REF|CODE|ID|NO|NUMBER))?|RECORD\s*LOCATOR|RESERVATION|ITINERARY|TICKET(?:\s*(?:NO|NUMBER))?)[\s:#=-]{1,4}([A-Z0-9]{5,14})\b/g;
+      let m;
+      while ((m = confRe.exec(txt)) !== null) {
+        if (m[1]) tokens.add(`REF:${m[1]}`);
+      }
+      const fltRe = /\b(?:KQ|ET|QR|KL|DL|UA|AA|BA|LH|AF|TK|PW|TC)\s?-?\s?(\d{2,4})\b/g;
+      while ((m = fltRe.exec(txt)) !== null) {
+        tokens.add(`FLT:${m[0].replace(/[\s-]+/g, '')}`);
+      }
+      return Array.from(tokens).sort().join('|');
+    }
+
+    function saveLocalVaultCache() {
+      try {
+        const compact = userDocuments.map(d => ({
+          id: d.id,
+          file_name: d.file_name,
+          mime_type: d.mime_type,
+          file_size: d.file_size,
+          folder_name: d.folder_name,
+          storage_path: d.storage_path,
+          content_sha256: d.content_sha256,
+          normalized_text_sha256: d.normalized_text_sha256,
+          info_fingerprint: d.info_fingerprint,
+          summary_excerpt: d.summary_excerpt,
+          created_at: d.created_at,
+          localOnly: !!d.localOnly,
+          cachedText: d.cachedText || ''
+        }));
+        localStorage.setItem(getVaultStorageKey(), JSON.stringify(compact.slice(0, 40)));
+      } catch (e) {}
+    }
+
+    async function loadUserDocuments() {
+      let localList = [];
+      try {
+        const raw = localStorage.getItem(getVaultStorageKey());
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed)) localList = parsed;
+      } catch (e) {}
+      userDocuments = localList;
+
+      if (cloudConfig.enabled && supabaseClient && currentUser) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('user_documents')
+            .select('id, folder_name, storage_path, file_name, mime_type, file_size, content_sha256, normalized_text_sha256, info_fingerprint, summary_excerpt, created_at')
+            .eq('user_id', currentUser.id)
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(data)) {
+            const localLocalOnly = localList.filter(d => d.localOnly);
+            userDocuments = data.concat(localLocalOnly);
+            saveLocalVaultCache();
+          }
+        } catch (e) {}
+      }
+      updateVaultButtonBadge();
+      if (!document.getElementById('vault-modal')?.hidden) renderVaultModalList();
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          resolve(dataUrl.includes(',') ? dataUrl.split(',')[1] : '');
+        };
+        reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function checkDuplicateDocumentCandidate(fileName, contentSha256, normalizedTextSha256, infoFingerprint) {
+      const checkList = userDocuments.concat(pendingAiAttachments);
+      for (const doc of checkList) {
+        const existingName = doc.file_name || doc.name || 'existing document';
+        const when = doc.created_at ? ` (${new Date(doc.created_at).toLocaleDateString()})` : '';
+        if (doc.content_sha256 && doc.content_sha256 === contentSha256) {
+          return `Duplicate file blocked: "${fileName}" has identical contents to "${existingName}"${when} already saved in your private folder.`;
+        }
+        if (normalizedTextSha256 && doc.normalized_text_sha256 && doc.normalized_text_sha256 === normalizedTextSha256) {
+          return `Duplicate information blocked: "${fileName}" contains identical document text to "${existingName}"${when} already in your folder.`;
+        }
+        if (infoFingerprint && doc.info_fingerprint) {
+          const newRefs = infoFingerprint.split('|').filter(t => t.startsWith('REF:'));
+          const oldRefs = new Set(doc.info_fingerprint.split('|').filter(t => t.startsWith('REF:')));
+          const shared = newRefs.filter(t => oldRefs.has(t));
+          if (shared.length > 0) {
+            return `Duplicate booking information blocked: "${fileName}" shares confirmation code ${shared[0].replace('REF:', '')} with "${existingName}"${when}.`;
+          }
+        }
+      }
+      return null;
+    }
+
+    function triggerAiFileUpload() {
+      if (isReadOnlyView) {
+        showAiDocError(`Cannot upload documents while viewing ${activeViewOwnerName}'s plan. Switch back to "My Plan" first.`);
+        return;
+      }
+      const inp = document.getElementById('ai-file-input');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    function handleAiFileInputChange(inputEl) {
+      if (inputEl && inputEl.files && inputEl.files.length) {
+        processUploadedFiles(inputEl.files);
+        inputEl.value = '';
+      }
+    }
+
+    function handleAiInputPaste(e) {
+      const cd = e.clipboardData;
+      if (!cd) return;
+      const files = [];
+      if (cd.files && cd.files.length) {
+        for (let i = 0; i < cd.files.length; i++) files.push(cd.files[i]);
+      } else if (cd.items && cd.items.length) {
+        for (let i = 0; i < cd.items.length; i++) {
+          if (cd.items[i].kind === 'file') {
+            const f = cd.items[i].getAsFile();
+            if (f) files.push(f);
+          }
+        }
+      }
+      if (files.length > 0) {
+        e.preventDefault();
+        processUploadedFiles(files);
+      }
+    }
+
+    function initAiDragAndDrop() {
+      if (initAiDragAndDrop._done) return;
+      initAiDragAndDrop._done = true;
+      const pane = document.getElementById('ai-side-pane');
+      if (!pane) return;
+      pane.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        pane.classList.add('is-dragover');
+      });
+      pane.addEventListener('dragleave', (e) => {
+        if (!pane.contains(e.relatedTarget)) pane.classList.remove('is-dragover');
+      });
+      pane.addEventListener('drop', (e) => {
+        e.preventDefault();
+        pane.classList.remove('is-dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          processUploadedFiles(e.dataTransfer.files);
+        }
+      });
+    }
+
+    async function processUploadedFiles(fileList) {
+      hideAiDocError();
+      if (isReadOnlyView) {
+        showAiDocError(`Cannot upload documents while viewing ${activeViewOwnerName}'s plan. Switch back to "My Plan" first.`);
+        return;
+      }
+
+      const files = Array.from(fileList || []);
+      for (const file of files) {
+        const fileName = file.name || `pasted-${Date.now()}.png`;
+        if (file.size > 12 * 1024 * 1024) {
+          showAiDocError(`File "${fileName}" exceeds the 12 MB limit.`);
+          continue;
+        }
+        const mime = file.type || (fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : (fileName.toLowerCase().endsWith('.eml') ? 'message/rfc822' : 'text/plain'));
+        const isText = mime.startsWith('text/') || mime === 'message/rfc822' || /\.(txt|eml|csv|md|json)$/i.test(fileName);
+        const isBinaryInline = mime === 'application/pdf' || mime.startsWith('image/');
+        if (!isText && !isBinaryInline) {
+          showAiDocError(`Unsupported file type "${fileName}". Please upload PDF, PNG/JPG/WebP screenshot, or .eml/.txt email files.`);
+          continue;
+        }
+
+        const buf = await file.arrayBuffer();
+        const contentSha256 = await sha256Hex(buf);
+        let textContent = '';
+        let normalizedTextSha256 = null;
+        let infoFingerprint = '';
+        let base64Data = '';
+
+        if (isText) {
+          textContent = new TextDecoder().decode(buf);
+          const norm = textContent.toLowerCase().replace(/\s+/g, ' ').trim();
+          if (norm) {
+            normalizedTextSha256 = await sha256Hex(new TextEncoder().encode(norm).buffer);
+            infoFingerprint = extractInfoFingerprint(textContent);
+          }
+        } else {
+          base64Data = await readFileAsBase64(file);
+        }
+
+        const dupMsg = checkDuplicateDocumentCandidate(fileName, contentSha256, normalizedTextSha256, infoFingerprint);
+        if (dupMsg) {
+          showAiDocError(dupMsg);
+          continue;
+        }
+
+        const ownerFolder = (currentUser && currentUser.id) ? currentUser.id : 'local-private';
+        const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const storagePath = `${ownerFolder}/${Date.now()}_${safeName}`;
+        const summaryExcerpt = isText ? textContent.replace(/\s+/g, ' ').trim().slice(0, 220) : `${mime} (${Math.round(file.size / 1024)} KB)`;
+
+        let savedRow = {
+          id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          folder_name: ownerFolder,
+          storage_path: storagePath,
+          file_name: fileName,
+          mime_type: mime,
+          file_size: file.size,
+          content_sha256: contentSha256,
+          normalized_text_sha256: normalizedTextSha256,
+          info_fingerprint: infoFingerprint || null,
+          summary_excerpt: summaryExcerpt,
+          created_at: new Date().toISOString(),
+          localOnly: true,
+          cachedText: isText ? textContent.slice(0, 12000) : ''
+        };
+
+        if (cloudConfig.enabled && supabaseClient && currentUser) {
+          try {
+            const upRes = await supabaseClient.storage
+              .from('traveler-documents')
+              .upload(storagePath, file, { contentType: mime, upsert: false });
+            if (upRes.error) throw upRes.error;
+
+            const insRes = await supabaseClient
+              .from('user_documents')
+              .insert({
+                user_id: currentUser.id,
+                email: (currentUser.email || '').toLowerCase(),
+                folder_name: ownerFolder,
+                storage_path: storagePath,
+                file_name: fileName,
+                mime_type: mime,
+                file_size: file.size,
+                content_sha256: contentSha256,
+                normalized_text_sha256: normalizedTextSha256,
+                info_fingerprint: infoFingerprint || null,
+                summary_excerpt: summaryExcerpt
+              })
+              .select('id, folder_name, storage_path, file_name, mime_type, file_size, content_sha256, normalized_text_sha256, info_fingerprint, summary_excerpt, created_at')
+              .single();
+
+            if (insRes.error) {
+              await supabaseClient.storage.from('traveler-documents').remove([storagePath]).catch(() => {});
+              if (insRes.error.code === '23505') {
+                showAiDocError(`Duplicate document rejected by database: "${fileName}" or its exact content already exists in your private folder.`);
+                continue;
+              }
+              throw insRes.error;
+            }
+            savedRow = Object.assign({}, insRes.data, { localOnly: false });
+          } catch (cloudErr) {
+            // Fall back gracefully to per-user local vault until new SQL is run
+            showToast(`Saved "${fileName}" in local private cache (run Vault SQL in Supabase to sync across devices).`, 4600);
+          }
+        }
+
+        userDocuments.unshift(savedRow);
+        saveLocalVaultCache();
+        updateVaultButtonBadge();
+
+        pendingAiAttachments.push({
+          docId: savedRow.id,
+          name: fileName,
+          mimeType: mime,
+          base64Data,
+          textContent: isText ? textContent : '',
+          content_sha256: contentSha256,
+          normalized_text_sha256: normalizedTextSha256,
+          info_fingerprint: infoFingerprint
+        });
+        renderAiAttachTray();
+        if (!document.getElementById('vault-modal')?.hidden) renderVaultModalList();
+        showToast(`Saved "${fileName}" into your private folder & attached.`);
+      }
+    }
+
+    function renderAiAttachTray() {
+      const tray = document.getElementById('ai-attach-tray');
+      if (!tray) return;
+      if (!pendingAiAttachments.length) {
+        tray.innerHTML = '';
+        tray.hidden = true;
+        return;
+      }
+      tray.hidden = false;
+      tray.innerHTML = pendingAiAttachments.map((att, idx) => `
+        <span class="ai-attach-chip">
+          <span>📎 ${escapeHtml(att.name)}</span>
+          <button type="button" class="ro-allow" onclick="removePendingAiAttachment(${idx})" aria-label="Remove attachment">×</button>
+        </span>
+      `).join('');
+    }
+
+    function removePendingAiAttachment(idx) {
+      pendingAiAttachments.splice(idx, 1);
+      renderAiAttachTray();
+    }
+
+    function openVaultModal() {
+      hideAiDocError();
+      updateVaultButtonBadge();
+      renderVaultModalList();
+      const m = document.getElementById('vault-modal');
+      if (m) m.hidden = false;
+    }
+
+    function closeVaultModal() {
+      const m = document.getElementById('vault-modal');
+      if (m) m.hidden = true;
+    }
+
+    function renderVaultModalList() {
+      const listEl = document.getElementById('vault-modal-list');
+      if (!listEl) return;
+      if (!userDocuments.length) {
+        listEl.innerHTML = `<div class="summary-audit-item"><div><strong>No private documents uploaded yet</strong><div style="font-size:0.82rem;color:var(--on-surface-variant);">Upload or paste flight confirmation emails, PDFs, or screenshots using the 📎 paperclip or Ctrl+V inside Gemini Copilot.</div></div></div>`;
+        return;
+      }
+      listEl.innerHTML = userDocuments.map((d, idx) => `
+        <div class="vault-doc-row">
+          <div style="min-width:0; flex:1;">
+            <strong>${escapeHtml(d.file_name)}</strong>
+            <div style="font-size:0.78rem; color:var(--on-surface-variant);">
+              Folder: <code>${escapeHtml((d.folder_name || 'private').slice(0, 14))}...</code> · ${Math.max(1, Math.round((d.file_size || 0) / 1024))} KB · ${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleString() : 'Just now')}
+            </div>
+            ${d.summary_excerpt ? `<div style="font-size:0.77rem; color:var(--on-surface-variant); margin-top:2px;">${escapeHtml(d.summary_excerpt)}</div>` : ''}
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="attachVaultDocToChat(${idx})">Ask Gemini</button>
+            ${!d.localOnly ? `<button type="button" class="btn btn-secondary btn-sm" onclick="downloadVaultDoc(${idx})">Download</button>` : ''}
+            <button type="button" class="btn btn-danger-ghost btn-sm" onclick="deleteVaultDoc(${idx})">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function attachVaultDocToChat(idx) {
+      const doc = userDocuments[idx];
+      if (!doc) return;
+      if (pendingAiAttachments.some(a => a.docId === doc.id)) {
+        closeVaultModal();
+        openAiDrawer();
+        return;
+      }
+      let base64Data = '';
+      let textContent = doc.cachedText || '';
+      if (!doc.localOnly && cloudConfig.enabled && supabaseClient && currentUser) {
+        try {
+          const { data: blob, error } = await supabaseClient.storage.from('traveler-documents').download(doc.storage_path);
+          if (error) throw error;
+          if (/text\/|rfc822|json|csv|markdown/i.test(doc.mime_type) || /\.(txt|eml|csv|md|json)$/i.test(doc.file_name)) {
+            textContent = await blob.text();
+          } else {
+            base64Data = await readFileAsBase64(blob);
+          }
+        } catch (err) {
+          showToast('Could not download file from private folder: ' + (err.message || err));
+          return;
+        }
+      }
+      pendingAiAttachments.push({
+        docId: doc.id,
+        name: doc.file_name,
+        mimeType: doc.mime_type,
+        base64Data,
+        textContent,
+        content_sha256: doc.content_sha256,
+        normalized_text_sha256: doc.normalized_text_sha256,
+        info_fingerprint: doc.info_fingerprint
+      });
+      renderAiAttachTray();
+      closeVaultModal();
+      openAiDrawer();
+      showToast(`Attached "${doc.file_name}" to Gemini Copilot.`);
+    }
+
+    async function downloadVaultDoc(idx) {
+      const doc = userDocuments[idx];
+      if (!doc || !supabaseClient || !currentUser || doc.localOnly) return;
+      try {
+        const { data, error } = await supabaseClient.storage.from('traveler-documents').createSignedUrl(doc.storage_path, 60);
+        if (error) throw error;
+        if (data && data.signedUrl) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+      } catch (err) {
+        showToast('Could not open download link: ' + (err.message || err));
+      }
+    }
+
+    async function deleteVaultDoc(idx) {
+      const doc = userDocuments[idx];
+      if (!doc) return;
+      if (!confirm(`Delete "${doc.file_name}" from your private folder?`)) return;
+      if (!doc.localOnly && cloudConfig.enabled && supabaseClient && currentUser) {
+        try {
+          await supabaseClient.storage.from('traveler-documents').remove([doc.storage_path]);
+          await supabaseClient.from('user_documents').delete().eq('id', doc.id).eq('user_id', currentUser.id);
+        } catch (e) {}
+      }
+      userDocuments.splice(idx, 1);
+      saveLocalVaultCache();
+      updateVaultButtonBadge();
+      renderVaultModalList();
+      showToast(`Deleted "${doc.file_name}" from private folder.`);
     }
 
     async function undoAiMutation(undoId, btnEl) {
@@ -6026,7 +7458,7 @@ Quotation Requirements:
       if (hint) {
         hint.textContent = hintMsg || (aiListening
           ? 'Listening... speak your question or data update (click mic to stop)'
-          : 'Type or use Mic · Syncs to your cloud profile · Undo on every edit');
+          : 'Sticky private chat · Drag/paste docs (duplicate-checked) · Undo on edits');
       }
       updateAiModeBadge();
     }
@@ -6652,6 +8084,9 @@ Checklist IDs: ${chkIndex}`;
 
     async function invokeGeminiTurn(systemPrompt, contents, toolsList, signal) {
       const model = aiConfig.modelId || 'gemini-3.5-flash-lite';
+      const thinkingLevel = ALLOWED_THINKING_LEVELS.has(String(aiConfig.thinkingLevel || '')) ? aiConfig.thinkingLevel : '';
+      const useWebSearch = !!aiConfig.useWebSearch;
+
       if (cloudConfig.enabled && supabaseClient && currentUser) {
         const { data: sessData } = await supabaseClient.auth.getSession();
         const token = sessData && sessData.session ? sessData.session.access_token : '';
@@ -6669,7 +8104,9 @@ Checklist IDs: ${chkIndex}`;
             systemPrompt,
             contents,
             tools: toolsList,
-            readOnly: isReadOnlyView
+            readOnly: isReadOnlyView,
+            thinkingLevel,
+            useWebSearch
           }),
           signal
         });
@@ -6684,62 +8121,122 @@ Checklist IDs: ${chkIndex}`;
       if (!apiKey) {
         throw new Error('Sign in to your Supabase Cloud account (or paste a Google AI Studio key in Tab 06 Settings for local preview).');
       }
+      const reqBody = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents
+      };
+      if (thinkingLevel) {
+        reqBody.generationConfig = { thinkingConfig: { thinkingLevel } };
+      }
+      if (useWebSearch) {
+        reqBody.tools = [{ google_search: {} }];
+      } else if (toolsList.length) {
+        reqBody.tools = [{ functionDeclarations: toolsList }];
+      }
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          tools: toolsList.length ? [{ functionDeclarations: toolsList }] : undefined
-        }),
+        body: JSON.stringify(reqBody),
         signal
       });
       const gemData = await resp.json();
       if (!resp.ok) throw new Error((gemData && gemData.error && gemData.error.message) || `Gemini HTTP ${resp.status}`);
-      const parts = (gemData.candidates && gemData.candidates[0] && gemData.candidates[0].content && gemData.candidates[0].content.parts) || [];
+      const candidate = gemData.candidates && gemData.candidates[0];
+      const parts = (candidate && candidate.content && candidate.content.parts) || [];
       const textParts = [];
       const functionCalls = [];
       parts.forEach(p => {
         if (typeof p.text === 'string' && p.text.trim() && !p.thought) textParts.push(p.text);
         if (p.functionCall && p.functionCall.name) functionCalls.push({ name: p.functionCall.name, args: p.functionCall.args || {} });
       });
-      return { text: textParts.join('\n').trim(), functionCalls, rawParts: parts };
+      const rawChunks = (candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingChunks) || [];
+      const groundingSources = [];
+      const seenUris = new Set();
+      rawChunks.forEach(ch => {
+        const uri = ch && ch.web && ch.web.uri ? String(ch.web.uri).trim() : '';
+        const title = (ch && ch.web && ch.web.title) || uri;
+        if (uri && !seenUris.has(uri)) {
+          seenUris.add(uri);
+          groundingSources.push({ title, uri });
+        }
+      });
+      return { text: textParts.join('\n').trim(), functionCalls, rawParts: parts, groundingSources };
     }
 
     async function handleAiChatSubmit(e, overrideText) {
       if (e) e.preventDefault();
       if (aiGenerating) return;
+      hideAiDocError();
       const input = document.getElementById('ai-chat-input');
-      const text = (overrideText !== undefined ? overrideText : (input ? input.value : '')).trim();
-      if (!text) return;
-      if (input && overrideText === undefined) input.value = '';
-      await runGeminiConversationTurn([{ text }], text);
+      const rawText = (overrideText !== undefined ? overrideText : (input ? input.value : '')).trim();
+      const atts = pendingAiAttachments.slice();
+      if (!rawText && atts.length === 0) return;
+
+      const userText = rawText || `Analyze the attached document(s) (${atts.map(a => a.name).join(', ')}) and summarize or extract relevant Tanzania 2027 trip details.`;
+      if (input && overrideText === undefined) {
+        input.value = '';
+        autoGrowAiInput(input);
+      }
+
+      const userParts = [];
+      atts.forEach(att => {
+        if (att.base64Data) {
+          userParts.push({ inlineData: { mimeType: att.mimeType || 'application/octet-stream', data: att.base64Data } });
+        } else if (att.textContent) {
+          userParts.push({ text: `--- Attached Document: ${att.name} ---\n${att.textContent.slice(0, 24000)}\n--- End of ${att.name} ---` });
+        }
+      });
+      userParts.push({ text: userText });
+
+      const attachmentNames = atts.map(a => a.name);
+      pendingAiAttachments = [];
+      renderAiAttachTray();
+
+      await runGeminiConversationTurn(userParts, rawText || `Uploaded ${attachmentNames.length} document(s)`, {
+        attachmentNames,
+        historyCompactText: attachmentNames.length ? `${userText} [Attached: ${attachmentNames.join(', ')}]` : userText
+      });
     }
 
-    async function runGeminiConversationTurn(userParts, userDisplayText) {
+    async function runGeminiConversationTurn(userParts, userDisplayText, turnMeta = {}) {
       if (aiGenerating) return;
-      appendAiMessageElement('user', userDisplayText);
-      aiChatHistory.push({ role: 'user', parts: userParts });
+      const attachmentNames = Array.isArray(turnMeta.attachmentNames) ? turnMeta.attachmentNames : [];
+      appendAiMessageElement('user', userDisplayText, { attachmentNames });
+      const historyEntry = { role: 'user', parts: userParts };
+      aiChatHistory.push(historyEntry);
+      aiStickyMessages.push({
+        role: 'user',
+        displayText: userDisplayText,
+        text: turnMeta.historyCompactText || userDisplayText,
+        attachmentNames,
+        ts: Date.now()
+      });
+      saveStickyAiChat();
+
       const contents = aiChatHistory.slice(-14).map(m => ({ role: m.role, parts: m.parts }));
 
-      const uiBubble = appendAiMessageElement('assistant', 'Thinking...');
+      const uiBubble = appendAiMessageElement('assistant', 'Thinking...', { skipCopy: true });
       aiGenerating = true;
       aiAbortController = new AbortController();
       updateAiModeBadge();
 
-      const activeTools = isReadOnlyView
-        ? AI_TOOL_DECLARATIONS.filter(t => !AI_MUTATION_TOOLS.has(t.name))
-        : AI_TOOL_DECLARATIONS;
+      const activeTools = aiConfig.useWebSearch
+        ? []
+        : (isReadOnlyView ? AI_TOOL_DECLARATIONS.filter(t => !AI_MUTATION_TOOLS.has(t.name)) : AI_TOOL_DECLARATIONS);
 
       let turnUndoId = null;
       const executedToolLogs = [];
+      let groundingSources = [];
       let finalAnswer = '';
 
       try {
         const systemPrompt = buildAiSystemPrompt();
         for (let round = 0; round < 4; round++) {
           const gemRes = await invokeGeminiTurn(systemPrompt, contents, activeTools, aiAbortController.signal);
+          if (Array.isArray(gemRes.groundingSources) && gemRes.groundingSources.length) {
+            groundingSources = gemRes.groundingSources;
+          }
           const fcs = gemRes.functionCalls || [];
 
           if (fcs.length === 0) {
@@ -6781,16 +8278,31 @@ Checklist IDs: ${chkIndex}`;
         }
         appendAiMessageElement('assistant', finalAnswer, {
           toolLogs: executedToolLogs,
+          groundingSources,
           undoId: turnUndoId
         });
+
+        // Strip large binary blobs from in-memory chat history after turn completes
+        historyEntry.parts = [{ text: turnMeta.historyCompactText || userDisplayText }];
         aiChatHistory.push({ role: 'model', parts: [{ text: finalAnswer }] });
+        aiStickyMessages.push({
+          role: 'assistant',
+          text: finalAnswer,
+          toolLogs: executedToolLogs.slice(0, 8),
+          groundingSources: groundingSources.slice(0, 6),
+          ts: Date.now()
+        });
+        saveStickyAiChat();
         speakAiReply(finalAnswer);
       } catch (err) {
+        const errMsg = (err && err.name === 'AbortError')
+          ? 'Stopped.'
+          : ('Gemini error: ' + ((err && err.message) || err));
         if (uiBubble && uiBubble.bubble) {
-          uiBubble.bubble.textContent = (err && err.name === 'AbortError')
-            ? 'Stopped.'
-            : ('Gemini error: ' + ((err && err.message) || err));
+          uiBubble.bubble.textContent = errMsg;
         }
+        aiStickyMessages.push({ role: 'assistant', text: errMsg, ts: Date.now() });
+        saveStickyAiChat();
       } finally {
         aiGenerating = false;
         aiAbortController = null;
@@ -6839,6 +8351,8 @@ Checklist IDs: ${chkIndex}`;
       loadCloudConfig();
       loadOsrmCache();
       initSupabaseClient();
+      initAiPaneResizer();
+      initAiDragAndDrop();
       activeViewKey = getInitialTabViewKey();
 
       if (cloudConfig.enabled && cloudConfig.requireAuthGate) {
@@ -6862,6 +8376,11 @@ Checklist IDs: ${chkIndex}`;
       if (!appState) {
         showAuthGate(ALLOW_LOCAL_SEED_FALLBACK);
         return;
+      }
+      if (!cloudConfig.enabled || !currentUser) {
+        loadStickyAiChat().catch(() => {});
+        loadUserDocuments().catch(() => {});
+        fetchAvailableGeminiModels(false).catch(() => {});
       }
       hideAuthGate();
       renderAll();
