@@ -882,12 +882,14 @@
       background: var(--surface-container);
     }
     .modal-body { padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md); }
-    #leg-leaflet-map {
+    #leg-leaflet-map,
+    .gmap-embed-frame {
       width: 100%;
-      height: 390px;
-      border: var(--card-border);
-      border-radius: var(--rounded);
-      z-index: 1;
+      height: 470px;
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      background: var(--surface-container);
+      display: block;
     }
     .map-toolbar {
       display: flex;
@@ -2849,7 +2851,7 @@
     </aside>
   </div>
 
-  <!-- Destination Map Pop-Out Modal -->
+  <!-- Destination Google Maps Modal -->
   <div id="map-modal" class="modal-backdrop" hidden onclick="if(event.target===this) closeLegMapModal()">
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
       <div class="modal-head">
@@ -2858,41 +2860,34 @@
           <strong id="map-modal-title" style="font-family:var(--font-headline); font-size:1.2rem; margin-left:8px;">Destination Map</strong>
           <div id="map-modal-sub" class="dossier-meta" style="margin-top:2px;">--</div>
         </div>
-        <div class="header-actions">
-          <button type="button" class="btn btn-accent btn-sm" onclick="popOutMapWindow()">
-            <i data-lucide="external-link" aria-hidden="true"></i>
-            <span>Pop Out Window ↗</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="closeLegMapModal()">Close</button>
+        <div class="header-actions" style="gap:6px; flex-wrap:wrap;">
+          <button type="button" id="map-prev-leg-btn" class="btn btn-secondary btn-sm ro-allow" onclick="openLegMapModal(activeMapLegIdx - 1)">← Prev</button>
+          <button type="button" id="map-next-leg-btn" class="btn btn-secondary btn-sm ro-allow" onclick="openLegMapModal(activeMapLegIdx + 1)">Next →</button>
+          <a id="map-gmaps-pin-link" href="#" target="_blank" rel="noopener" class="btn btn-accent btn-sm ro-allow">Open in Google Maps ↗</a>
+          <a id="map-gmaps-circuit-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm ro-allow">Full Circuit ↗</a>
+          <button type="button" class="btn btn-primary btn-sm ro-allow" onclick="closeLegMapModal()">Close</button>
         </div>
       </div>
 
       <div class="modal-body">
         <div class="map-toolbar">
           <div class="filter-row" style="margin-bottom:0;">
-            <button type="button" class="filter-chip is-active" id="layer-osm" onclick="setMapLayer('osm')">Terrain / Map</button>
-            <button type="button" class="filter-chip" id="layer-topo" onclick="setMapLayer('topo')">Topo Relief</button>
-            <button type="button" class="filter-chip" id="layer-sat" onclick="setMapLayer('sat')">Satellite (Bush Tracks)</button>
-            <label class="checkbox-field" style="margin-left:8px;">
-              <input type="checkbox" id="map-show-circuit" checked onchange="renderModalMapData()">
-              <span>Show Full Overland Circuit</span>
-            </label>
-            <label class="checkbox-field" style="margin-left:8px;">
-              <input type="checkbox" id="map-show-fuel" checked onchange="renderModalMapData()">
-              <span>Show Fuel Stations</span>
-            </label>
+            <button type="button" class="filter-chip is-active ro-allow" id="gmap-mode-m" onclick="setGoogleMapMode('m')">Google Map</button>
+            <button type="button" class="filter-chip ro-allow" id="gmap-mode-h" onclick="setGoogleMapMode('h')">Google Satellite</button>
+            <button type="button" class="filter-chip ro-allow" id="gmap-mode-p" onclick="setGoogleMapMode('p')">Google Terrain</button>
+            <button type="button" class="filter-chip ro-allow" id="gmap-mode-dir" onclick="setGoogleMapMode('dir')">Driving Route (From → To)</button>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span id="map-route-status" class="dossier-meta"></span>
-            <a id="map-gmaps-pin-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Pin in Google Maps</a>
+            <a id="map-gmaps-dir-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm ro-allow">Directions in Google Maps ↗</a>
           </div>
         </div>
 
-        <div id="leg-leaflet-map"></div>
+        <iframe id="leg-google-map-frame" class="gmap-embed-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen title="Google Maps Destination View"></iframe>
 
         <div class="card-muted">
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-            <strong style="font-size:0.88rem;">Pin Coordinates &amp; Approximate Zone (Click map to move pin)</strong>
+            <strong style="font-size:0.88rem;">Pin Coordinates &amp; Approximate Zone</strong>
             <span id="map-precision-badge" class="tag">--</span>
           </div>
           <div class="config-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:var(--space-sm);">
@@ -5754,220 +5749,101 @@ Quotation Requirements:
     }
 
     // =========================================================================
-    // INTERACTIVE LEAFLET MAP MODAL + POP-OUT WINDOW
+    // OFFICIAL GOOGLE MAPS MODAL
     // =========================================================================
+    let currentGoogleMapMode = 'm'; // 'm' = Map | 'h' = Satellite | 'p' = Terrain | 'dir' = Driving Route
+
     function openLegMapModal(legIdx) {
-      activeMapLegIdx = Math.max(0, Math.min(appState.routeLegs.length - 1, Number(legIdx) || 0));
+      const legs = (appState && Array.isArray(appState.routeLegs)) ? appState.routeLegs : [];
+      if (!legs.length) return;
+      activeMapLegIdx = Math.max(0, Math.min(legs.length - 1, Number(legIdx) || 0));
       document.getElementById('map-modal').hidden = false;
-
-      if (!modalMap && window.L) {
-        modalMap = window.L.map('leg-leaflet-map');
-        modalLayers = {
-          osm: window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri World Street Map', maxZoom: 19 }),
-          topo: window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri World Topo' }),
-          sat: window.L.layerGroup([
-            window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri World Imagery' }),
-            window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri Reference' })
-          ])
-        };
-        modalLayers[currentMapLayerKey].addTo(modalMap);
-        modalMap.on('click', function(ev) {
-          if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
-          const leg = appState.routeLegs[activeMapLegIdx];
-          if (!leg) return;
-          leg.geo.lat = Number(ev.latlng.lat.toFixed(5));
-          leg.geo.lng = Number(ev.latlng.lng.toFixed(5));
-          renderModalMapData();
-          renderRouteTable();
-          savePersistedState(true);
-        });
-      }
-
-      setTimeout(() => {
-        if (modalMap) modalMap.invalidateSize();
-        renderModalMapData();
-        hydrateOsrmTracks(activeMapLegIdx);
-      }, 60);
-      broadcastMapState();
+      renderModalMapData();
     }
 
     function closeLegMapModal() {
       document.getElementById('map-modal').hidden = true;
     }
 
-    function setMapLayer(key) {
-      currentMapLayerKey = key;
-      ['osm', 'topo', 'sat'].forEach(k => document.getElementById('layer-' + k).classList.toggle('is-active', k === key));
-      if (!modalMap) return;
-      Object.values(modalLayers).forEach(l => { if (modalMap.hasLayer(l)) modalMap.removeLayer(l); });
-      if (modalLayers[key]) modalLayers[key].addTo(modalMap);
+    function setGoogleMapMode(mode) {
+      currentGoogleMapMode = ['m', 'h', 'p', 'dir'].includes(mode) ? mode : 'm';
+      ['m', 'h', 'p', 'dir'].forEach(k => {
+        const btn = document.getElementById('gmap-mode-' + k);
+        if (btn) btn.classList.toggle('is-active', k === currentGoogleMapMode);
+      });
+      renderModalMapData();
     }
 
-    function getLegTrackCoords(legs, idx) {
-      const leg = legs[idx];
-      if (!leg || !leg.geo) return [];
-      const prev = idx > 0 ? legs[idx - 1] : null;
-      let pts = Array.isArray(leg.path) && leg.path.length >= 2
-        ? leg.path.map(pt => [pt[0], pt[1]])
-        : (prev ? [[prev.geo.lat, prev.geo.lng], [leg.geo.lat, leg.geo.lng]] : [[leg.geo.lat, leg.geo.lng]]);
-      if (prev && idx > 0) pts[0] = [prev.geo.lat, prev.geo.lng];
-      pts[pts.length - 1] = [leg.geo.lat, leg.geo.lng];
-      return pts;
-    }
-
-    function getLegCacheKey(legs, idx) {
-      const leg = legs[idx];
-      if (!leg || !leg.geo) return '';
-      const prev = idx > 0 ? legs[idx - 1] : null;
-      const pLat = prev ? Number(prev.geo.lat).toFixed(3) : 'none';
-      const pLng = prev ? Number(prev.geo.lng).toFixed(3) : 'none';
-      return `${leg.id || idx}:${pLat},${pLng}->${Number(leg.geo.lat).toFixed(3)},${Number(leg.geo.lng).toFixed(3)}`;
-    }
-
-    function getDisplayTrackCoords(legs, idx) {
-      const key = getLegCacheKey(legs, idx);
-      if (key && Array.isArray(osrmTrackCache[key]) && osrmTrackCache[key].length >= 2) {
-        return osrmTrackCache[key];
-      }
-      return getLegTrackCoords(legs, idx);
-    }
-
-    async function fetchOsrmTrackForLeg(legs, idx) {
-      const key = getLegCacheKey(legs, idx);
-      if (!key) return false;
-      if (Array.isArray(osrmTrackCache[key]) && osrmTrackCache[key].length >= 2) return true;
-      const rawPts = getLegTrackCoords(legs, idx);
-      if (rawPts.length < 2) return false;
-
-      const tryPoints = [rawPts];
-      if (rawPts.length > 2) tryPoints.push([rawPts[0], rawPts[rawPts.length - 1]]);
-
-      for (const pts of tryPoints) {
-        try {
-          const coordStr = pts.map(p => `${p[1]},${p[0]}`).join(';');
-          const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
-          const resp = await fetch(url);
-          if (!resp.ok) continue;
-          const data = await resp.json();
-          if (data && data.code === 'Ok' && data.routes && data.routes[0] && data.routes[0].geometry && Array.isArray(data.routes[0].geometry.coordinates)) {
-            const latLngs = data.routes[0].geometry.coordinates.map(c => [Number(c[1].toFixed(5)), Number(c[0].toFixed(5))]);
-            if (latLngs.length >= 2) {
-              osrmTrackCache[key] = latLngs;
-              saveOsrmCache();
-              return true;
-            }
-          }
-        } catch (e) {}
-      }
-      return false;
-    }
-
-    async function hydrateOsrmTracks(priorityIdx) {
-      if (!appState || !Array.isArray(appState.routeLegs) || osrmHydrating) return;
-      osrmHydrating = true;
-      const statusEl = document.getElementById('map-route-status');
-      const legs = appState.routeLegs;
-      const order = [priorityIdx, ...legs.map((_, i) => i).filter(i => i !== priorityIdx)];
-      let updatedAny = false;
-      try {
-        for (let k = 0; k < order.length; k++) {
-          const idx = order[k];
-          if (idx < 0 || idx >= legs.length) continue;
-          const key = getLegCacheKey(legs, idx);
-          if (Array.isArray(osrmTrackCache[key]) && osrmTrackCache[key].length >= 2) continue;
-          if (statusEl) statusEl.textContent = `Snapping ${legs[idx].leg} to real roads...`;
-          const ok = await fetchOsrmTrackForLeg(legs, idx);
-          if (ok) {
-            updatedAny = true;
-            if (!document.getElementById('map-modal').hidden) renderModalMapData();
-            else broadcastMapState();
-          }
-          await new Promise(r => setTimeout(r, 250));
-        }
-        if (statusEl) {
-          const snappedCount = legs.filter((_, i) => Array.isArray(osrmTrackCache[getLegCacheKey(legs, i)])).length;
-          statusEl.textContent = snappedCount > 0 ? `Road-snapped (${snappedCount}/${legs.length} legs)` : 'Offline waypoint paths';
-        }
-        if (updatedAny) broadcastMapState();
-      } finally {
-        osrmHydrating = false;
-      }
-    }
-
-    let modalOverlayGroup = null;
     function renderModalMapData() {
-      const leg = appState.routeLegs[activeMapLegIdx];
-      if (!leg) return;
+      const legs = (appState && Array.isArray(appState.routeLegs)) ? appState.routeLegs : [];
+      const leg = legs[activeMapLegIdx];
+      if (!leg || !leg.geo) return;
+
+      const prev = activeMapLegIdx > 0 ? legs[activeMapLegIdx - 1] : null;
+      const destLabel = String(leg.dest || leg.leg || 'Destination').split('→').pop().trim();
+      const lat = Number(leg.geo.lat) || -3.3869;
+      const lng = Number(leg.geo.lng) || 36.6830;
+      const rad = Number(leg.geo.radiusKm) || 5;
+      const zoom = rad >= 15 ? 10 : (rad >= 6 ? 11 : 13);
 
       document.getElementById('map-modal-leg-pill').textContent = leg.leg;
       document.getElementById('map-modal-title').textContent = leg.dest;
       document.getElementById('map-modal-sub').textContent = `${leg.dateRange} · ${leg.miles} mi (${leg.km} km) · ${leg.road}`;
-      document.getElementById('map-gmaps-pin-link').href = `https://www.google.com/maps?q=${leg.geo.lat},${leg.geo.lng}`;
-      document.getElementById('map-precision-badge').textContent = leg.geo.precision;
-      document.getElementById('map-edit-lat').value = leg.geo.lat;
-      document.getElementById('map-edit-lng').value = leg.geo.lng;
-      document.getElementById('map-edit-radius').value = leg.geo.radiusKm;
-      document.getElementById('map-edit-precision').value = leg.geo.precision;
+      document.getElementById('map-precision-badge').textContent = leg.geo.precision || 'Approximate';
+      document.getElementById('map-edit-lat').value = lat;
+      document.getElementById('map-edit-lng').value = lng;
+      document.getElementById('map-edit-radius').value = rad;
+      document.getElementById('map-edit-precision').value = leg.geo.precision || 'Approximate';
+
+      const prevBtn = document.getElementById('map-prev-leg-btn');
+      const nextBtn = document.getElementById('map-next-leg-btn');
+      if (prevBtn) prevBtn.disabled = activeMapLegIdx <= 0;
+      if (nextBtn) nextBtn.disabled = activeMapLegIdx >= legs.length - 1;
+
+      const dirModeBtn = document.getElementById('gmap-mode-dir');
+      if (dirModeBtn) dirModeBtn.disabled = !prev;
+      const effectiveMode = (currentGoogleMapMode === 'dir' && !prev) ? 'm' : currentGoogleMapMode;
+      ['m', 'h', 'p', 'dir'].forEach(k => {
+        const btn = document.getElementById('gmap-mode-' + k);
+        if (btn) btn.classList.toggle('is-active', k === effectiveMode);
+      });
+
+      const pinHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+      const dirHref = prev && prev.geo
+        ? `https://www.google.com/maps/dir/?api=1&origin=${prev.geo.lat},${prev.geo.lng}&destination=${lat},${lng}&travelmode=driving`
+        : pinHref;
+      const circuitHref = (appState && appState.settings && appState.settings.masterMapUrl) ? appState.settings.masterMapUrl : pinHref;
+
+      const pinLink = document.getElementById('map-gmaps-pin-link');
+      const dirLink = document.getElementById('map-gmaps-dir-link');
+      const circuitLink = document.getElementById('map-gmaps-circuit-link');
+      if (pinLink) pinLink.href = pinHref;
+      if (dirLink) {
+        dirLink.href = dirHref;
+        dirLink.textContent = prev ? `Directions (${prev.leg} → ${leg.leg}) ↗` : 'Open Pin in Google Maps ↗';
+      }
+      if (circuitLink) circuitLink.href = circuitHref;
 
       const statusEl = document.getElementById('map-route-status');
-      if (statusEl && !osrmHydrating) {
-        const snappedCount = appState.routeLegs.filter((_, i) => Array.isArray(osrmTrackCache[getLegCacheKey(appState.routeLegs, i)])).length;
-        statusEl.textContent = snappedCount > 0 ? `Road-snapped (${snappedCount}/${appState.routeLegs.length} legs)` : 'Loading road paths...';
+      if (statusEl) {
+        statusEl.textContent = effectiveMode === 'dir' && prev
+          ? `Google Driving Route: ${prev.leg} → ${leg.leg}`
+          : `Google Maps · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
       }
 
-      if (!modalMap || !window.L) return;
-      if (modalOverlayGroup) modalMap.removeLayer(modalOverlayGroup);
-      modalOverlayGroup = window.L.layerGroup().addTo(modalMap);
-
-      const showCircuit = document.getElementById('map-show-circuit').checked;
-      if (showCircuit) {
-        appState.routeLegs.forEach((l, i) => {
-          const track = getDisplayTrackCoords(appState.routeLegs, i);
-          if (track.length >= 2 && i !== activeMapLegIdx) {
-            window.L.polyline(track, { color: '#1f4e5f', weight: 3, dashArray: '6 6', opacity: 0.75 }).addTo(modalOverlayGroup);
-          }
-          if (i !== activeMapLegIdx) {
-            window.L.circleMarker([l.geo.lat, l.geo.lng], { radius: 5, color: '#1e2022', fillColor: '#f2b705', fillOpacity: 0.9 })
-              .bindTooltip(`${l.leg}: ${l.dest}`)
-              .on('click', () => openLegMapModal(i))
-              .addTo(modalOverlayGroup);
-          }
-        });
+      let embedUrl = '';
+      if (effectiveMode === 'dir' && prev && prev.geo) {
+        embedUrl = `https://maps.google.com/maps?saddr=${prev.geo.lat},${prev.geo.lng}&daddr=${lat},${lng}&dirflg=d&t=m&output=embed`;
+      } else {
+        const tParam = effectiveMode === 'h' ? 'h' : (effectiveMode === 'p' ? 'p' : 'm');
+        const qParam = encodeURIComponent(`${lat},${lng} (${destLabel})`);
+        embedUrl = `https://maps.google.com/maps?q=${qParam}&ll=${lat},${lng}&t=${tParam}&z=${zoom}&ie=UTF8&iwloc=B&output=embed`;
       }
 
-      const activeTrack = getDisplayTrackCoords(appState.routeLegs, activeMapLegIdx);
-      if (activeTrack.length >= 2) {
-        window.L.polyline(activeTrack, { color: '#d99000', weight: 4.5, opacity: 0.95 }).addTo(modalOverlayGroup);
+      const frame = document.getElementById('leg-google-map-frame');
+      if (frame && frame.getAttribute('src') !== embedUrl) {
+        frame.setAttribute('src', embedUrl);
       }
-
-      if (leg.geo.precision.startsWith('Approximate') && (Number(leg.geo.radiusKm) || 0) > 0) {
-        window.L.circle([leg.geo.lat, leg.geo.lng], {
-          radius: (Number(leg.geo.radiusKm) || 5) * 1000,
-          color: '#d99000',
-          fillColor: '#f2b705',
-          fillOpacity: 0.18,
-          weight: 2
-        }).addTo(modalOverlayGroup);
-      }
-
-      window.L.marker([leg.geo.lat, leg.geo.lng]).addTo(modalOverlayGroup)
-        .bindPopup(`<strong>${escapeHtml(leg.leg)}: ${escapeHtml(leg.dest)}</strong><br>${escapeHtml(leg.geo.note || '')}`).openPopup();
-
-      const showFuelEl = document.getElementById('map-show-fuel');
-      if (showFuelEl && showFuelEl.checked) {
-        getDefaultFuelStations().forEach(st => {
-          const col = st.status === 'reliable' ? '#1d6b45' : (st.status === 'caution' ? '#d99000' : '#b42318');
-          const fill = st.status === 'reliable' ? '#2b8a57' : (st.status === 'caution' ? '#f2b705' : '#e03e36');
-          window.L.circleMarker([st.lat, st.lng], { radius: 7, color: col, fillColor: fill, fillOpacity: 0.9, weight: 2 })
-            .bindTooltip(`Fuel: ${st.name}`)
-            .bindPopup(`<strong>${escapeHtml(st.name)}</strong><br>${escapeHtml(st.note)}`)
-            .addTo(modalOverlayGroup);
-        });
-      }
-
-      const zoom = leg.geo.radiusKm >= 15 ? 9 : (leg.geo.radiusKm >= 6 ? 10 : 12);
-      modalMap.setView([leg.geo.lat, leg.geo.lng], zoom);
-      broadcastMapState();
     }
 
     function onModalGeoEdit() {
@@ -5980,7 +5856,6 @@ Quotation Requirements:
       leg.geo.precision = document.getElementById('map-edit-precision').value;
       renderModalMapData();
       renderRouteTable();
-      hydrateOsrmTracks(activeMapLegIdx);
       savePersistedState(true);
     }
 
@@ -6633,8 +6508,8 @@ Quotation Requirements:
         if (target.closest('#admin-control-card')) return true;
         if (target.closest('.figure-card.is-clickable, .mode-info-btn')) return true;
         // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
-        if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #layer-osm, #layer-topo, #layer-sat, #map-show-circuit, #map-show-fuel, #map-gmaps-pin-link')) return true;
-        if (target.closest('button[onclick*="popOutMapWindow"], button[onclick*="closeLegMapModal"], button[onclick*="openLegMapModal"]')) return true;
+        if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #gmap-mode-m, #gmap-mode-h, #gmap-mode-p, #gmap-mode-dir, #map-prev-leg-btn, #map-next-leg-btn, #map-gmaps-pin-link, #map-gmaps-dir-link, #map-gmaps-circuit-link')) return true;
+        if (target.closest('button[onclick*="closeLegMapModal"], button[onclick*="openLegMapModal"]')) return true;
         if (target.closest('button[onclick*="toggleAllNydGroups"], button[onclick*="closeNotYetDoneModal"], button[onclick*="jumpFromNyd"]')) return true;
         if (target.closest('#gemini-api-modal')) return true;
         if (target.closest('#cloud-url, #cloud-key, #cloud-enabled, #cloud-lock-gate, #set-gemini-key')) return true;
