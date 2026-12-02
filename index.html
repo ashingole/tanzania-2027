@@ -986,7 +986,7 @@
       gap: var(--space-sm);
     }
 
-    /* Not Yet Done Pill & Accordion Modal */
+    /* To-do / Done Pills & 2-Tab Task Modal */
     .nyd-pill {
       cursor: pointer;
       background: #dc2626;
@@ -1003,6 +1003,14 @@
       box-shadow: none;
     }
     .nyd-pill.is-clear:hover { background: #d6ede0; }
+    .done-pill {
+      cursor: pointer;
+      background: var(--positive-bg);
+      color: var(--positive);
+      border: 1px solid var(--positive-border);
+      transition: background var(--dur-micro) var(--ease-out);
+    }
+    .done-pill:hover { background: #d6ede0; }
     .btn-warn-pill {
       background: #dc2626;
       color: #ffffff;
@@ -1017,6 +1025,46 @@
       box-shadow: none;
     }
     .btn-warn-pill.is-clear:hover { background: #d6ede0; border-color: var(--positive-border); color: var(--positive); }
+    .btn-done-pill {
+      background: var(--positive-bg);
+      color: var(--positive);
+      border-color: var(--positive-border);
+    }
+    .btn-done-pill:hover { background: #d6ede0; border-color: var(--positive-border); color: var(--positive); }
+    .tasks-modal-tabs {
+      display: flex;
+      gap: 8px;
+      padding: var(--space-sm) var(--space-lg);
+      background: var(--surface-container-low);
+      border-bottom: var(--card-border);
+    }
+    .tasks-modal-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-out);
+    }
+    .tasks-modal-tab:hover { background: var(--surface-container); color: var(--on-surface); }
+    .tasks-modal-tab.is-active.is-todo {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fca5a5;
+      box-shadow: inset 0 -2px 0 #dc2626;
+    }
+    .tasks-modal-tab.is-active.is-done {
+      background: var(--positive-bg);
+      color: var(--positive);
+      border-color: var(--positive-border);
+      box-shadow: inset 0 -2px 0 var(--positive);
+    }
     .nyd-group {
       border: var(--card-border);
       border-radius: var(--rounded-lg);
@@ -1054,6 +1102,10 @@
       border-radius: var(--rounded);
       background: var(--background);
       font-size: 0.85rem;
+    }
+    .nyd-item.is-done {
+      border-color: var(--positive-border);
+      background: #f8fcf9;
     }
     .nyd-item-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 200px; }
     .nyd-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -2053,7 +2105,8 @@
           <span class="snapshot-v" id="side-readiness">--</span>
         </button>
         <button type="button" id="side-status-pill" class="sidebar-status-pill is-valid" onclick="openSummaryModal('conflicts')" title="View full validation &amp; conflict audit">0 Conflicts</button>
-        <button type="button" id="side-nyd-pill" class="sidebar-status-pill nyd-pill" onclick="openNotYetDoneModal()">Not Yet Done: 0</button>
+        <button type="button" id="side-nyd-pill" class="sidebar-status-pill nyd-pill" onclick="openNotYetDoneModal('todo')">To-do tasks: 0</button>
+        <button type="button" id="side-done-pill" class="sidebar-status-pill done-pill" onclick="openNotYetDoneModal('done')">Done tasks: 0</button>
         <button type="button" id="side-ai-pill" class="sidebar-status-pill" style="cursor:pointer; border:1px solid var(--outline-variant); background:var(--surface-container-low); color:var(--on-surface);" onclick="toggleAiDrawer()">Gemini AI Copilot</button>
         <div id="side-sync-badge" class="sync-badge">Local Storage</div>
       </div>
@@ -2105,9 +2158,13 @@
             <i data-lucide="sparkles" aria-hidden="true"></i>
             <span id="header-ai-label">Gemini AI</span>
           </button>
-          <button type="button" id="header-nyd-btn" class="btn btn-warn-pill" onclick="openNotYetDoneModal()">
+          <button type="button" id="header-nyd-btn" class="btn btn-warn-pill" onclick="openNotYetDoneModal('todo')">
             <i data-lucide="clipboard-list" aria-hidden="true"></i>
-            <span id="header-nyd-label">Not Yet Done (0)</span>
+            <span id="header-nyd-label">To-do tasks (0)</span>
+          </button>
+          <button type="button" id="header-done-btn" class="btn btn-done-pill" onclick="openNotYetDoneModal('done')">
+            <i data-lucide="check-circle-2" aria-hidden="true"></i>
+            <span id="header-done-label">Done tasks (0)</span>
           </button>
           <button type="button" class="btn btn-accent" onclick="openLegMapModal(0)">
             <i data-lucide="map" aria-hidden="true"></i>
@@ -3049,20 +3106,30 @@
     </div>
   </div>
 
-  <!-- Not Yet Done Action Tracker Modal -->
+  <!-- To-do / Done Tasks Action Tracker Modal -->
   <div id="nyd-modal" class="modal-backdrop" hidden onclick="if(event.target===this) closeNotYetDoneModal()">
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="nyd-modal-title">
       <div class="modal-head">
         <div>
           <span class="dossier-pill">Action Queue</span>
-          <strong id="nyd-modal-title" style="font-family:var(--font-headline); font-size:1.25rem; margin-left:8px;">Not Yet Done</strong>
-          <span id="nyd-modal-count" class="tag tag-red" style="margin-left:8px;">0 Remaining</span>
+          <strong id="nyd-modal-title" style="font-family:var(--font-headline); font-size:1.25rem; margin-left:8px;">To-do Tasks</strong>
+          <span id="nyd-modal-count" class="tag tag-red" style="margin-left:8px;">0 To-do</span>
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllNydGroups(true)">Expand All</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllNydGroups(false)">Collapse All</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="closeNotYetDoneModal()">Close</button>
         </div>
+      </div>
+      <div class="tasks-modal-tabs" role="tablist" aria-label="Task Status Tabs">
+        <button type="button" id="nyd-tab-todo" class="tasks-modal-tab is-todo is-active ro-allow" role="tab" aria-selected="true" onclick="switchTasksModalTab('todo')">
+          <span>To-do</span>
+          <span id="nyd-tab-todo-count" class="tag tag-red">0</span>
+        </button>
+        <button type="button" id="nyd-tab-done" class="tasks-modal-tab is-done ro-allow" role="tab" aria-selected="false" onclick="switchTasksModalTab('done')">
+          <span>Done</span>
+          <span id="nyd-tab-done-count" class="tag tag-green">0</span>
+        </button>
       </div>
       <div class="modal-body" id="nyd-modal-body"></div>
     </div>
@@ -6831,14 +6898,17 @@ Quotation Requirements:
     }
 
     // =========================================================================
-    // SMART "NOT YET DONE" ACTION TRACKER (GROUPED PARENT SECTIONS)
+    // SMART "TO-DO" & "DONE" TASK TRACKER (GROUPED PARENT SECTIONS)
     // =========================================================================
+    let activeTasksModalTab = 'todo';
+
     function computeNotYetDone() {
-      if (!appState) return { totalCount: 0, groups: [] };
+      if (!appState) return { totalCount: 0, groups: [], doneCount: 0, doneGroups: [] };
       const s = appState.settings;
       const paxList = Array.isArray(s.passengers) ? s.passengers : [];
       const res = runValidationEngine();
       const groups = [];
+      const doneGroups = [];
 
       const adminCanEdit = isAdminUser();
       const lockedTagHtml = `<span class="tag tag-slate">🔒 Admin Managed</span>`;
@@ -6846,26 +6916,42 @@ Quotation Requirements:
 
       // 1. Flights & Tickets
       const flightItems = [];
+      const flightDoneItems = [];
       if (s.flightBookingStatus !== 'Booked & Confirmed') {
         flightItems.push({
           title: `International Flights (${s.originAirport} ⇄ ${s.destAirport}) — ${s.flightBookingStatus}`,
           desc: `Reference quote: ${formatMoney(s.flightTotalCost)}. Mark as "Booked & Confirmed" in Settings once purchased.`,
           actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('settings')">Update in Settings</button>` : lockedTagHtml
         });
+      } else {
+        flightDoneItems.push({
+          title: `International Flights (${s.originAirport} ⇄ ${s.destAirport}) — Booked & Confirmed`,
+          desc: `Total: ${formatMoney(s.flightTotalCost)}.`,
+          actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('settings')">View in Settings</button>` : lockedTagHtml
+        });
       }
       paxList.forEach((p, idx) => {
+        const who = p.name || ('Traveler ' + (idx + 1));
         if (!p.ticket) {
           flightItems.push({
-            title: `Flight ticket not confirmed for ${p.name || ('Traveler ' + (idx + 1))}`,
+            title: `Flight ticket not confirmed for ${who}`,
             desc: `${p.type || 'Adult'} passenger ticket status unchecked.`,
-            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'ticket')">Mark Ticket Bought</button>` : lockedTagHtml
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'ticket', true)">Mark Ticket Bought</button>` : lockedTagHtml
+          });
+        } else {
+          flightDoneItems.push({
+            title: `Flight ticket confirmed for ${who}`,
+            desc: `${p.type || 'Adult'} passenger ticket marked confirmed.`,
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'ticket', false)">Move to To-do</button>` : lockedTagHtml
           });
         }
       });
       groups.push({ id: 'nyd-flights', title: 'Flights & Tickets', items: flightItems });
+      doneGroups.push({ id: 'done-flights', title: 'Flights & Tickets', items: flightDoneItems });
 
       // 2. Accommodations (Night-by-Night + Day-Use)
       const accommItems = [];
+      const accommDoneItems = [];
       res.nightAudit.forEach(n => {
         if (n.status === 'missing') {
           accommItems.push({
@@ -6875,29 +6961,53 @@ Quotation Requirements:
           });
         } else {
           appState.rows.forEach((r, rIdx) => {
-            if (r.overnightStay && r.date === n.date && r.bookingStatus !== 'Reserved' && r.bookingStatus !== 'Paid') {
-              accommItems.push({
-                title: `${formatShortDate(n.date)} · ${r.toLocation || r.leg} — No confirmation yet (${r.bookingStatus || 'Planned'})`,
-                desc: `Est. ${formatMoney(r.accomm)} · ${r.leg}`,
-                actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Reserved')">Mark Reserved</button><button type="button" class="btn btn-primary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Paid')">Mark Paid</button>`
-              });
+            if (r.overnightStay && r.date === n.date) {
+              if (r.bookingStatus !== 'Reserved' && r.bookingStatus !== 'Paid') {
+                accommItems.push({
+                  title: `${formatShortDate(n.date)} · ${r.toLocation || r.leg} — No confirmation yet (${r.bookingStatus || 'Planned'})`,
+                  desc: `Est. ${formatMoney(r.accomm)} · ${r.leg}`,
+                  actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Reserved')">Mark Reserved</button><button type="button" class="btn btn-primary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Paid')">Mark Paid</button>`
+                });
+              } else {
+                const upgradeBtn = r.bookingStatus === 'Reserved'
+                  ? `<button type="button" class="btn btn-primary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Paid')">Mark Paid</button>`
+                  : '';
+                accommDoneItems.push({
+                  title: `${formatShortDate(n.date)} · ${r.toLocation || r.leg} — ${r.bookingStatus}`,
+                  desc: `Est. ${formatMoney(r.accomm)} · ${r.leg}`,
+                  actionHtml: `${upgradeBtn}<button type="button" class="btn btn-secondary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Planned')">Move to To-do</button>`
+                });
+              }
             }
           });
         }
       });
       appState.rows.forEach((r, rIdx) => {
-        if (!r.overnightStay && (Number(r.accomm) || 0) > 0 && r.bookingStatus !== 'Reserved' && r.bookingStatus !== 'Paid') {
-          accommItems.push({
-            title: `${formatShortDate(r.date)} · ${r.leg} (Day-Use Room) — Status: ${r.bookingStatus || 'Planned'}`,
-            desc: `Est. ${formatMoney(r.accomm)} · ${r.toLocation}`,
-            actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Reserved')">Mark Reserved</button><button type="button" class="btn btn-primary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Paid')">Mark Paid</button>`
-          });
+        if (!r.overnightStay && (Number(r.accomm) || 0) > 0) {
+          if (r.bookingStatus !== 'Reserved' && r.bookingStatus !== 'Paid') {
+            accommItems.push({
+              title: `${formatShortDate(r.date)} · ${r.leg} (Day-Use Room) — Status: ${r.bookingStatus || 'Planned'}`,
+              desc: `Est. ${formatMoney(r.accomm)} · ${r.toLocation}`,
+              actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Reserved')">Mark Reserved</button><button type="button" class="btn btn-primary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Paid')">Mark Paid</button>`
+            });
+          } else {
+            const upgradeBtn = r.bookingStatus === 'Reserved'
+              ? `<button type="button" class="btn btn-primary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Paid')">Mark Paid</button>`
+              : '';
+            accommDoneItems.push({
+              title: `${formatShortDate(r.date)} · ${r.leg} (Day-Use Room) — ${r.bookingStatus}`,
+              desc: `Est. ${formatMoney(r.accomm)} · ${r.toLocation}`,
+              actionHtml: `${upgradeBtn}<button type="button" class="btn btn-secondary btn-sm" onclick="markRowBookingStatus(${rIdx}, 'Planned')">Move to To-do</button>`
+            });
+          }
         }
       });
       groups.push({ id: 'nyd-accomm', title: 'Accommodations (Night-by-Night)', items: accommItems });
+      doneGroups.push({ id: 'done-accomm', title: 'Accommodations (Night-by-Night)', items: accommDoneItems });
 
       // 3. Documents & Visas
       const docItems = [];
+      const docDoneItems = [];
       paxList.forEach((p, idx) => {
         const who = p.name || ('Traveler ' + (idx + 1));
         const pExp = String(p.passportExpiry || '');
@@ -6912,7 +7022,13 @@ Quotation Requirements:
           docItems.push({
             title: `Passport (6+ mo validity) unverified for ${who}`,
             desc: 'Verify expiration is >6 months after return date with 2+ blank pages.',
-            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'passport')">Mark Verified</button>` : lockedTagHtml
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'passport', true)">Mark Verified</button>` : lockedTagHtml
+          });
+        } else {
+          docDoneItems.push({
+            title: `Passport verified for ${who}`,
+            desc: pExp ? `Valid until ${pExp} (meets 6+ month rule).` : 'Marked verified (6+ mo validity).',
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'passport', false)">Move to To-do</button>` : lockedTagHtml
           });
         }
         if (vExp && s.tripEnd && vExp < s.tripEnd) {
@@ -6925,128 +7041,225 @@ Quotation Requirements:
           docItems.push({
             title: `Tanzania eVisa (${formatMoney(s.visaPerPerson)}) pending for ${who}`,
             desc: 'Apply online ahead of travel or prepare crisp post-2013 USD notes.',
-            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'visa')">Mark eVisa Ready</button>` : lockedTagHtml
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'visa', true)">Mark eVisa Ready</button>` : lockedTagHtml
+          });
+        } else {
+          docDoneItems.push({
+            title: `Tanzania eVisa ready for ${who}`,
+            desc: vExp ? `Valid until ${vExp}.` : 'Marked eVisa ready.',
+            actionHtml: adminCanEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'visa', false)">Move to To-do</button>` : lockedTagHtml
           });
         }
         if (!p.insurance) {
           docItems.push({
             title: `Travel & AMREF Medevac Insurance pending for ${who}`,
             desc: 'Emergency medical & bush air-evacuation coverage.',
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'insurance')">Mark Covered</button>`
+            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'insurance', true)">Mark Covered</button>`
+          });
+        } else {
+          docDoneItems.push({
+            title: `Travel & AMREF Medevac Insurance covered for ${who}`,
+            desc: 'Emergency medical & bush air-evacuation coverage marked active.',
+            actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'insurance', false)">Move to To-do</button>`
           });
         }
       });
       appState.masterChecklist.forEach((item, cIdx) => {
-        if (!item.done && item.cat === 'Flights & Docs' && item.id !== 'mc-1') {
-          docItems.push({
-            title: `${item.title} (${item.when})`,
-            desc: item.desc,
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx})">Mark Done</button>`
-          });
+        if (item.cat === 'Flights & Docs' && item.id !== 'mc-1') {
+          if (!item.done) {
+            docItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, true)">Mark Done</button>`
+            });
+          } else {
+            docDoneItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, false)">Move to To-do</button>`
+            });
+          }
         }
       });
       groups.push({ id: 'nyd-docs', title: 'Documents & Visas', items: docItems });
+      doneGroups.push({ id: 'done-docs', title: 'Documents & Visas', items: docDoneItems });
 
       // 4. 4x4 Vehicle & Logistics
       const vehItems = [];
-      const hasBookedOp = appState.operators.some(o => o.status === 'Booked & Confirmed');
-      if (!hasBookedOp) {
+      const vehDoneItems = [];
+      const bookedOps = appState.operators.filter(o => o.status === 'Booked & Confirmed');
+      if (bookedOps.length === 0) {
         vehItems.push({
           title: `4x4 Land Cruiser & Driver-Guide not yet "Booked & Confirmed"`,
           desc: `No operator in Tab 03 is confirmed yet (${getRentalDaysCount()} rental days).`,
           actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('vehicle')">Review Quotes</button>`
         });
+      } else {
+        vehDoneItems.push({
+          title: `4x4 Land Cruiser & Driver-Guide Booked (${bookedOps.map(o => o.name).join(', ')})`,
+          desc: `Confirmed in Tab 03 for ${getRentalDaysCount()} rental days.`,
+          actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('vehicle')">View in Vehicle</button>`
+        });
       }
+      const totalRig = appState.vehicleChecklist.length;
       const unverifiedRig = appState.vehicleChecklist.filter(v => !appState.vehicleChecks[v.id]).length;
+      const verifiedRig = totalRig - unverifiedRig;
       if (unverifiedRig > 0) {
         vehItems.push({
-          title: `${unverifiedRig} of ${appState.vehicleChecklist.length} 4x4 Contract & Rig Checks Unverified`,
+          title: `${unverifiedRig} of ${totalRig} 4x4 Contract & Rig Checks Unverified`,
           desc: 'Includes replacement clause, CDW terms, and Natron/Ndabaka Gate route approvals.',
           actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('vehicle')">Open Rig Audit</button>`
         });
       }
+      if (verifiedRig > 0) {
+        vehDoneItems.push({
+          title: `${verifiedRig} of ${totalRig} 4x4 Contract & Rig Checks Verified`,
+          desc: 'Confirmed contract protections and route clearances checked off.',
+          actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="jumpFromNyd('vehicle')">Open Rig Audit</button>`
+        });
+      }
       appState.masterChecklist.forEach((item, cIdx) => {
-        if (!item.done && item.cat === '4x4 & Provisioning') {
-          vehItems.push({
-            title: `${item.title} (${item.when})`,
-            desc: item.desc,
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx})">Mark Done</button>`
-          });
+        if (item.cat === '4x4 & Provisioning') {
+          if (!item.done) {
+            vehItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, true)">Mark Done</button>`
+            });
+          } else {
+            vehDoneItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, false)">Move to To-do</button>`
+            });
+          }
         }
       });
       groups.push({ id: 'nyd-vehicle', title: '4x4 Vehicle & Logistics', items: vehItems });
+      doneGroups.push({ id: 'done-vehicle', title: '4x4 Vehicle & Logistics', items: vehDoneItems });
 
       // 5. Health & Vaccinations
       const healthItems = [];
+      const healthDoneItems = [];
       paxList.forEach((p, idx) => {
+        const who = p.name || ('Traveler ' + (idx + 1));
         if (!p.vaccines) {
           healthItems.push({
-            title: `Vaccines & Malaria Prophylaxis pending for ${p.name || ('Traveler ' + (idx + 1))}`,
+            title: `Vaccines & Malaria Prophylaxis pending for ${who}`,
             desc: 'Travel clinic review, Yellow Fever check, Hep A/Typhoid/Tdap & Malaria pills.',
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'vaccines')">Mark Ready</button>`
+            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'vaccines', true)">Mark Ready</button>`
+          });
+        } else {
+          healthDoneItems.push({
+            title: `Vaccines & Malaria Prophylaxis ready for ${who}`,
+            desc: 'Travel clinic review, Yellow Fever check & Malaria prophylaxis marked ready.',
+            actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="togglePassengerFlagFromNyd(${idx}, 'vaccines', false)">Move to To-do</button>`
           });
         }
       });
       appState.masterChecklist.forEach((item, cIdx) => {
-        if (!item.done && item.cat === 'Health & Vaccines') {
-          healthItems.push({
-            title: `${item.title} (${item.when})`,
-            desc: item.desc,
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx})">Mark Done</button>`
-          });
+        if (item.cat === 'Health & Vaccines') {
+          if (!item.done) {
+            healthItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, true)">Mark Done</button>`
+            });
+          } else {
+            healthDoneItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, false)">Move to To-do</button>`
+            });
+          }
         }
       });
       groups.push({ id: 'nyd-health', title: 'Health & Vaccinations', items: healthItems });
+      doneGroups.push({ id: 'done-health', title: 'Health & Vaccinations', items: healthDoneItems });
 
       // 6. Insect & Sun Protection
       const insectItems = [];
+      const insectDoneItems = [];
       appState.masterChecklist.forEach((item, cIdx) => {
-        if (!item.done && item.cat === 'Insect & Sun') {
-          insectItems.push({
-            title: `${item.title} (${item.when})`,
-            desc: item.desc,
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx})">Mark Done</button>`
-          });
+        if (item.cat === 'Insect & Sun') {
+          if (!item.done) {
+            insectItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, true)">Mark Done</button>`
+            });
+          } else {
+            insectDoneItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, false)">Move to To-do</button>`
+            });
+          }
         }
       });
       groups.push({ id: 'nyd-insect', title: 'Insect & Sun Protection', items: insectItems });
+      doneGroups.push({ id: 'done-insect', title: 'Insect & Sun Protection', items: insectDoneItems });
 
       // 7. Gear, Packing & Park Gates
       const gearItems = [];
+      const gearDoneItems = [];
       appState.masterChecklist.forEach((item, cIdx) => {
-        if (!item.done && (item.cat === 'Gear & Packing' || item.cat === 'Lodging & Park Fees')) {
-          gearItems.push({
-            title: `${item.title} (${item.when})`,
-            desc: item.desc,
-            actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx})">Mark Done</button>`
-          });
+        if (item.cat === 'Gear & Packing' || item.cat === 'Lodging & Park Fees') {
+          if (!item.done) {
+            gearItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-primary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, true)">Mark Done</button>`
+            });
+          } else {
+            gearDoneItems.push({
+              title: `${item.title} (${item.when})`,
+              desc: item.desc,
+              actionHtml: `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleChecklistFromNyd(${cIdx}, false)">Move to To-do</button>`
+            });
+          }
         }
       });
       groups.push({ id: 'nyd-gear', title: 'Gear, Packing & Park Gates', items: gearItems });
+      doneGroups.push({ id: 'done-gear', title: 'Gear, Packing & Park Gates', items: gearDoneItems });
 
       const activeGroups = groups.filter(g => g.items.length > 0);
       const totalCount = activeGroups.reduce((sum, g) => sum + g.items.length, 0);
-      return { totalCount, groups: activeGroups };
+      const activeDoneGroups = doneGroups.filter(g => g.items.length > 0);
+      const doneCount = activeDoneGroups.reduce((sum, g) => sum + g.items.length, 0);
+      return { totalCount, groups: activeGroups, doneCount, doneGroups: activeDoneGroups };
     }
 
     function updateNotYetDoneBadges() {
       const data = computeNotYetDone();
       const sidePill = document.getElementById('side-nyd-pill');
+      const sideDonePill = document.getElementById('side-done-pill');
       const hdrBtn = document.getElementById('header-nyd-btn');
       const hdrLbl = document.getElementById('header-nyd-label');
+      const hdrDoneLbl = document.getElementById('header-done-label');
       if (sidePill) {
-        sidePill.textContent = data.totalCount === 0 ? 'All Tasks Done (0)' : `Not Yet Done: ${data.totalCount}`;
+        sidePill.textContent = `To-do tasks: ${data.totalCount}`;
         sidePill.classList.toggle('is-clear', data.totalCount === 0);
       }
-      if (hdrLbl) hdrLbl.textContent = data.totalCount === 0 ? 'All Done (0)' : `Not Yet Done (${data.totalCount})`;
+      if (sideDonePill) {
+        sideDonePill.textContent = `Done tasks: ${data.doneCount}`;
+      }
+      if (hdrLbl) hdrLbl.textContent = `To-do tasks (${data.totalCount})`;
       if (hdrBtn) hdrBtn.classList.toggle('is-clear', data.totalCount === 0);
+      if (hdrDoneLbl) hdrDoneLbl.textContent = `Done tasks (${data.doneCount})`;
 
       const modal = document.getElementById('nyd-modal');
       if (modal && !modal.hidden) renderNotYetDoneModalBody(data);
     }
 
-    function openNotYetDoneModal() {
+    function openNotYetDoneModal(initialTab = 'todo') {
+      activeTasksModalTab = initialTab === 'done' ? 'done' : 'todo';
       document.getElementById('nyd-modal').hidden = false;
+      renderNotYetDoneModalBody(computeNotYetDone());
+    }
+
+    function switchTasksModalTab(tab) {
+      activeTasksModalTab = tab === 'done' ? 'done' : 'todo';
       renderNotYetDoneModalBody(computeNotYetDone());
     }
 
@@ -7055,25 +7268,63 @@ Quotation Requirements:
     }
 
     function renderNotYetDoneModalBody(data) {
+      const modalTitle = document.getElementById('nyd-modal-title');
       const countBadge = document.getElementById('nyd-modal-count');
+      const todoTab = document.getElementById('nyd-tab-todo');
+      const doneTab = document.getElementById('nyd-tab-done');
+      const todoTabCount = document.getElementById('nyd-tab-todo-count');
+      const doneTabCount = document.getElementById('nyd-tab-done-count');
       const body = document.getElementById('nyd-modal-body');
-      if (countBadge) {
-        countBadge.textContent = `${data.totalCount} Remaining`;
-        countBadge.className = data.totalCount === 0 ? 'tag tag-green' : 'tag tag-red';
+
+      const isDoneTab = activeTasksModalTab === 'done';
+      if (todoTab) {
+        todoTab.classList.toggle('is-active', !isDoneTab);
+        todoTab.setAttribute('aria-selected', String(!isDoneTab));
       }
-      if (!data.groups.length) {
-        body.innerHTML = `<div class="validation-banner is-green" style="margin:0;"><h3 class="banner-title">Everything Is Confirmed &amp; Checked Off!</h3><p style="margin:0;font-size:0.9rem;color:var(--on-surface);">All flights, night-by-night accommodations, passenger documents, 4x4 bookings, vaccines, and packing items are complete.</p></div>`;
+      if (doneTab) {
+        doneTab.classList.toggle('is-active', isDoneTab);
+        doneTab.setAttribute('aria-selected', String(isDoneTab));
+      }
+      if (todoTabCount) {
+        todoTabCount.textContent = String(data.totalCount);
+        todoTabCount.className = data.totalCount === 0 ? 'tag tag-green' : 'tag tag-red';
+      }
+      if (doneTabCount) {
+        doneTabCount.textContent = String(data.doneCount);
+        doneTabCount.className = 'tag tag-green';
+      }
+      if (modalTitle) {
+        modalTitle.textContent = isDoneTab ? 'Done Tasks' : 'To-do Tasks';
+      }
+      if (countBadge) {
+        if (isDoneTab) {
+          countBadge.textContent = `${data.doneCount} Done`;
+          countBadge.className = 'tag tag-green';
+        } else {
+          countBadge.textContent = `${data.totalCount} To-do`;
+          countBadge.className = data.totalCount === 0 ? 'tag tag-green' : 'tag tag-red';
+        }
+      }
+
+      const activeList = isDoneTab ? (data.doneGroups || []) : (data.groups || []);
+      if (!activeList.length) {
+        if (isDoneTab) {
+          body.innerHTML = `<div class="validation-banner is-amber" style="margin:0;"><h3 class="banner-title">No Completed Tasks Yet</h3><p style="margin:0;font-size:0.9rem;color:var(--on-surface);">Check off flights, lodges, documents, or checklist items in the To-do tab to see them here.</p></div>`;
+        } else {
+          body.innerHTML = `<div class="validation-banner is-green" style="margin:0;"><h3 class="banner-title">Everything Is Confirmed &amp; Checked Off!</h3><p style="margin:0;font-size:0.9rem;color:var(--on-surface);">All flights, night-by-night accommodations, passenger documents, 4x4 bookings, vaccines, and packing items are complete.</p></div>`;
+        }
         return;
       }
-      body.innerHTML = data.groups.map((g, i) => `
+
+      body.innerHTML = activeList.map((g, i) => `
         <details class="nyd-group" ${i < 2 ? 'open' : ''}>
           <summary>
             <span>${escapeHtml(g.title)}</span>
-            <span class="tag tag-red">${g.items.length} Left</span>
+            <span class="tag ${isDoneTab ? 'tag-green' : 'tag-red'}">${g.items.length} ${isDoneTab ? 'Done' : 'Left'}</span>
           </summary>
           <div class="nyd-items">
             ${g.items.map(it => `
-              <div class="nyd-item" data-nyd-title="${escapeHtml(it.title)}" data-nyd-desc="${escapeHtml(it.desc)}">
+              <div class="nyd-item ${isDoneTab ? 'is-done' : ''}" data-nyd-title="${escapeHtml(it.title)}" data-nyd-desc="${escapeHtml(it.desc)}">
                 <div class="nyd-item-info">
                   <strong>${escapeHtml(it.title)}</strong>
                   <span style="font-size:0.8rem; color:var(--on-surface-variant);">${escapeHtml(it.desc)}</span>
@@ -7098,7 +7349,7 @@ Quotation Requirements:
       savePersistedState(true);
     }
 
-    function togglePassengerFlagFromNyd(paxIdx, field) {
+    function togglePassengerFlagFromNyd(paxIdx, field, nextVal = true) {
       if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       if (ADMIN_LOCKED_PASSENGER_FIELDS.has(field) && !isAdminUser()) {
         notifyAdminOnlyBlocked(field);
@@ -7106,15 +7357,15 @@ Quotation Requirements:
       }
       const p = appState.settings.passengers[paxIdx];
       if (!p) return;
-      p[field] = true;
+      p[field] = Boolean(nextVal);
       renderPassengerRoster();
       savePersistedState(true);
     }
 
-    function toggleChecklistFromNyd(chkIdx) {
+    function toggleChecklistFromNyd(chkIdx, nextVal = true) {
       if (isReadOnlyView) { notifyReadOnlyBlocked(); return; }
       if (!appState.masterChecklist[chkIdx]) return;
-      appState.masterChecklist[chkIdx].done = true;
+      appState.masterChecklist[chkIdx].done = Boolean(nextVal);
       renderMasterChecklist();
       savePersistedState(true);
     }
@@ -7384,7 +7635,7 @@ Quotation Requirements:
         // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
         if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #gmap-mode-m, #gmap-mode-h, #gmap-mode-p, #gmap-mode-dir, #map-prev-leg-btn, #map-next-leg-btn, #map-gmaps-pin-link, #map-gmaps-dir-link, #map-gmaps-circuit-link')) return true;
         if (target.closest('button[onclick*="closeLegMapModal"], button[onclick*="openLegMapModal"]')) return true;
-        if (target.closest('button[onclick*="toggleAllNydGroups"], button[onclick*="closeNotYetDoneModal"], button[onclick*="jumpFromNyd"]')) return true;
+        if (target.closest('button[onclick*="toggleAllNydGroups"], button[onclick*="closeNotYetDoneModal"], button[onclick*="jumpFromNyd"], button[onclick*="switchTasksModalTab"]')) return true;
         if (target.closest('#gemini-api-modal')) return true;
         if (target.closest('#cloud-url, #cloud-key, #cloud-enabled, #cloud-lock-gate, #set-gemini-key')) return true;
         if (target.closest('button[onclick*="export"], button[onclick*="openAuthGate"], button[onclick*="handleCloudSignOut"], button[onclick*="refreshGroup"], button[onclick*="resetMyPlanToBaseline"], button[onclick*="openAiDrawer"], button[onclick*="copyMapRoute"], button[onclick*="copyEmailTemplate"]')) return true;
@@ -9692,7 +9943,7 @@ Quotation Requirements:
             },
             modal: {
               type: 'STRING',
-              enum: ['none', 'conflicts', 'nights', 'budget', 'party', 'readiness', 'drive', 'not_yet_done', 'leg_map', 'mode_guide'],
+              enum: ['none', 'conflicts', 'nights', 'budget', 'party', 'readiness', 'drive', 'not_yet_done', 'done_tasks', 'leg_map', 'mode_guide'],
               description: 'Optional popup modal to open for drill-down inspection'
             },
             legIndex: {
@@ -9969,9 +10220,11 @@ Quotation Requirements:
         const nyd = computeNotYetDone();
         return {
           totalNotYetDone: nyd.totalCount,
+          totalDone: nyd.doneCount,
           flightBookingStatus: s.flightBookingStatus,
           passengers: paxPending,
-          groupCounts: nyd.groups.map(g => ({ section: g.title, remaining: g.items.length }))
+          groupCounts: nyd.groups.map(g => ({ section: g.title, remaining: g.items.length })),
+          doneGroupCounts: (nyd.doneGroups || []).map(g => ({ section: g.title, done: g.items.length }))
         };
       }
 
@@ -10381,8 +10634,11 @@ Quotation Requirements:
           openModeInfoModal(a.legIndex !== undefined && a.legIndex !== null ? Number(a.legIndex) : -1);
           targetLabel = 'Route Mode Guide';
         } else if (modal === 'not_yet_done') {
-          openNotYetDoneModal();
-          targetLabel = 'Not Yet Done Audit';
+          openNotYetDoneModal('todo');
+          targetLabel = 'To-do Tasks';
+        } else if (modal === 'done_tasks') {
+          openNotYetDoneModal('done');
+          targetLabel = 'Done Tasks';
         } else if (['conflicts', 'nights', 'budget', 'party', 'readiness', 'drive'].includes(modal)) {
           openSummaryModal(modal);
           targetLabel = `Summary: ${modal}`;
