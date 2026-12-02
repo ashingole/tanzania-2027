@@ -1289,6 +1289,51 @@
       border-color: var(--error) !important;
       animation: aiMicPulse 1.3s infinite;
     }
+    .ai-voice-modes-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ai-voice-mode-btn {
+      flex: 1 1 130px;
+      min-height: 30px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1px solid var(--outline-variant);
+      background: var(--surface);
+      color: var(--on-surface);
+      transition: background var(--dur-micro), border-color var(--dur-micro), color var(--dur-micro), box-shadow var(--dur-micro);
+    }
+    .ai-voice-mode-btn.is-selected {
+      background: #e8f1f4;
+      border-color: var(--secondary);
+      color: #163b48;
+      box-shadow: inset 0 0 0 1px rgba(31, 78, 95, 0.25);
+    }
+    .ai-voice-mode-btn.is-recording {
+      background: var(--error) !important;
+      color: #ffffff !important;
+      border-color: var(--error) !important;
+      animation: aiMicPulse 1.3s infinite;
+    }
+    @keyframes aiNavSpotlight {
+      0% { box-shadow: 0 0 0 0 rgba(217, 144, 0, 0.75); background-color: rgba(254, 243, 199, 0.72); }
+      45% { box-shadow: 0 0 0 7px rgba(217, 144, 0, 0.35); background-color: rgba(254, 243, 199, 0.45); }
+      100% { box-shadow: 0 0 0 0 rgba(217, 144, 0, 0); }
+    }
+    .ai-nav-spotlight {
+      outline: 3px solid #d99000 !important;
+      outline-offset: 3px;
+      border-radius: 6px;
+      animation: aiNavSpotlight 1.5s ease-in-out 2;
+      scroll-margin-top: 28px;
+    }
     .ai-controls-bar {
       padding: var(--space-sm) var(--space-lg);
       background: var(--background);
@@ -2831,16 +2876,22 @@
           </label>
           <label class="checkbox-field" style="font-size:0.76rem;" title="Automatically send right after you finish speaking">
             <input type="checkbox" id="ai-voice-autosend" class="ro-allow" checked onchange="onAiConfigChange()">
-            <span>Auto-voice</span>
+            <span>Auto-send</span>
           </label>
-          <label class="checkbox-field" style="font-size:0.76rem;" title="Read Gemini answers aloud using browser speech synthesis">
-            <input type="checkbox" id="ai-tts-toggle" class="ro-allow" onchange="onAiConfigChange()">
-            <span>Speak</span>
-          </label>
+        </div>
+        <div class="ai-voice-modes-row" role="group" aria-label="Gemini Voice Options">
+          <button type="button" id="ai-voice-text-btn" class="btn btn-secondary btn-sm ai-voice-mode-btn is-selected ro-allow" onclick="startAiVoiceWithMode('audio_to_text')" title="Option 1: Speak your question (Audio → Text) and read a silent text reply">
+            <span>🎙️ Audio → Text</span>
+          </button>
+          <button type="button" id="ai-voice-audio-btn" class="btn btn-secondary btn-sm ai-voice-mode-btn ro-allow" onclick="startAiVoiceWithMode('audio_to_audio')" title="Option 2: Speak your question (Audio → Text) and hear Gemini speak the reply aloud">
+            <span>🎙️🔊 Audio → Audio</span>
+          </button>
+          <button type="button" id="ai-stop-tts-btn" class="btn btn-danger-ghost btn-sm ro-allow" hidden onclick="stopAiSpeech()" title="Stop spoken audio reply">⏹ Stop Audio</button>
         </div>
       </div>
 
       <div class="ai-quick-chips" id="ai-quick-chips" aria-label="Sample prompts">
+        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Show me our night-by-night accommodation coverage on the webpage.">Show me night coverage</button>
         <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Are there any conflicts where I am in two places at the same time?">Two places at once?</button>
         <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Do we have a place to sleep every night, or are we missing any hotel nights?">Missing hotel nights?</button>
         <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Update the budget cap to $18,000.">Update budget to $18k</button>
@@ -7144,7 +7195,8 @@ Quotation Requirements:
       thinkingLevel: '',
       useWebSearch: false,
       voiceAutoSend: true,
-      speakReplies: false
+      speakReplies: false,
+      voiceMode: 'audio_to_text'
     };
     let aiGenerating = false;
     let aiAbortController = null;
@@ -7195,6 +7247,7 @@ Quotation Requirements:
 
     // Voice recognition / audio recording state
     let aiListening = false;
+    let aiSpeaking = false;
     let aiRecognition = null;
     let aiMediaRecorder = null;
     let aiMediaStream = null;
@@ -7212,6 +7265,10 @@ Quotation Requirements:
           aiConfig.thinkingLevel = '';
         }
         aiConfig.useWebSearch = !!aiConfig.useWebSearch;
+        if (aiConfig.voiceMode !== 'audio_to_audio' && aiConfig.voiceMode !== 'audio_to_text') {
+          aiConfig.voiceMode = aiConfig.speakReplies ? 'audio_to_audio' : 'audio_to_text';
+        }
+        aiConfig.speakReplies = (aiConfig.voiceMode === 'audio_to_audio');
       } catch (e) {}
     }
 
@@ -7219,12 +7276,40 @@ Quotation Requirements:
       try { localStorage.setItem(AI_CONFIG_STORAGE, JSON.stringify(aiConfig)); } catch (e) {}
     }
 
+    function updateVoiceModeButtonsUI() {
+      const mode = (aiConfig.voiceMode === 'audio_to_audio' || aiConfig.speakReplies) ? 'audio_to_audio' : 'audio_to_text';
+      const txtBtn = document.getElementById('ai-voice-text-btn');
+      const audBtn = document.getElementById('ai-voice-audio-btn');
+      const stopTtsBtn = document.getElementById('ai-stop-tts-btn');
+      const micBtn = document.getElementById('ai-mic-btn');
+
+      if (txtBtn) {
+        const activeText = aiListening && mode === 'audio_to_text';
+        txtBtn.classList.toggle('is-selected', mode === 'audio_to_text');
+        txtBtn.classList.toggle('is-recording', activeText);
+        txtBtn.innerHTML = activeText ? '<span>⏹ Listening (→ Text)</span>' : '<span>🎙️ Audio → Text</span>';
+      }
+      if (audBtn) {
+        const activeAudio = aiListening && mode === 'audio_to_audio';
+        audBtn.classList.toggle('is-selected', mode === 'audio_to_audio');
+        audBtn.classList.toggle('is-recording', activeAudio);
+        audBtn.innerHTML = activeAudio ? '<span>⏹ Listening (→ Audio)</span>' : '<span>🎙️🔊 Audio → Audio</span>';
+      }
+      if (stopTtsBtn) {
+        stopTtsBtn.hidden = !aiSpeaking;
+      }
+      if (micBtn) {
+        micBtn.title = mode === 'audio_to_audio'
+          ? 'Speak a question (Audio → Audio reply)'
+          : 'Speak a question (Audio → Text reply)';
+      }
+    }
+
     function renderAiSettingsInputs() {
       const sel = document.getElementById('ai-model-select');
       const thinkEl = document.getElementById('ai-thinking-select');
       const webEl = document.getElementById('ai-web-search-toggle');
       const autoEl = document.getElementById('ai-voice-autosend');
-      const ttsEl = document.getElementById('ai-tts-toggle');
       if (sel) {
         const targetVal = aiConfig.modelId || 'gemini-3.5-flash-lite';
         if (!Array.from(sel.options).some(o => o.value === targetVal)) {
@@ -7238,7 +7323,7 @@ Quotation Requirements:
       if (thinkEl) thinkEl.value = aiConfig.thinkingLevel || '';
       if (webEl) webEl.checked = !!aiConfig.useWebSearch;
       if (autoEl) autoEl.checked = aiConfig.voiceAutoSend !== false;
-      if (ttsEl) ttsEl.checked = !!aiConfig.speakReplies;
+      updateVoiceModeButtonsUI();
       updateAiModeBadge();
     }
 
@@ -7247,13 +7332,13 @@ Quotation Requirements:
       const thinkEl = document.getElementById('ai-thinking-select');
       const webEl = document.getElementById('ai-web-search-toggle');
       const autoEl = document.getElementById('ai-voice-autosend');
-      const ttsEl = document.getElementById('ai-tts-toggle');
       if (sel) aiConfig.modelId = sel.value;
       if (thinkEl) aiConfig.thinkingLevel = thinkEl.value;
       if (webEl) aiConfig.useWebSearch = !!webEl.checked;
       if (autoEl) aiConfig.voiceAutoSend = !!autoEl.checked;
-      if (ttsEl) aiConfig.speakReplies = !!ttsEl.checked;
+      aiConfig.speakReplies = (aiConfig.voiceMode === 'audio_to_audio');
       saveAiConfig();
+      updateVoiceModeButtonsUI();
       updateAiModeBadge();
     }
 
@@ -7759,6 +7844,16 @@ Quotation Requirements:
         copyBtn.textContent = 'Copy';
         copyBtn.onclick = () => copyAiMessageText(text || '', copyBtn);
         actionsRow.appendChild(copyBtn);
+
+        if (typeof window.speechSynthesis !== 'undefined') {
+          const listenBtn = document.createElement('button');
+          listenBtn.type = 'button';
+          listenBtn.className = 'ai-copy-btn ro-allow';
+          listenBtn.textContent = '🔊 Listen';
+          listenBtn.title = 'Play this answer aloud';
+          listenBtn.onclick = () => speakAiReply(text || '', true);
+          actionsRow.appendChild(listenBtn);
+        }
 
         if (opts.undoId) {
           const undoBtn = document.createElement('button');
@@ -8580,7 +8675,7 @@ Quotation Requirements:
     function abortAiGeneration() {
       stopAiVoiceInput();
       if (aiAbortController) aiAbortController.abort();
-      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      stopAiSpeech();
     }
 
     function setVoiceUiState(listening, hintMsg) {
@@ -8588,11 +8683,15 @@ Quotation Requirements:
       const micBtn = document.getElementById('ai-mic-btn');
       const hint = document.getElementById('ai-composer-hint');
       if (micBtn) micBtn.classList.toggle('is-recording', aiListening);
+      const modeLabel = (aiConfig.voiceMode === 'audio_to_audio' || aiConfig.speakReplies)
+        ? 'Audio → Audio'
+        : 'Audio → Text';
       if (hint) {
         hint.textContent = hintMsg || (aiListening
-          ? 'Listening... speak your question or data update (click mic to stop)'
+          ? `Listening (${modeLabel})... speak now (click mic to stop)`
           : 'Sticky private chat · Drag/paste docs (duplicate-checked) · Undo on edits');
       }
+      updateVoiceModeButtonsUI();
       updateAiModeBadge();
     }
 
@@ -8611,16 +8710,63 @@ Quotation Requirements:
       setVoiceUiState(false);
     }
 
-    function speakAiReply(text) {
-      if (!aiConfig.speakReplies || typeof window.speechSynthesis === 'undefined' || !text) return;
+    function stopAiSpeech() {
+      aiSpeaking = false;
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      updateVoiceModeButtonsUI();
+    }
+
+    function speakAiReply(text, forceSpeak = false) {
+      const wantsAudio = forceSpeak === true || aiConfig.voiceMode === 'audio_to_audio' || !!aiConfig.speakReplies;
+      if (!wantsAudio || typeof window.speechSynthesis === 'undefined' || !text) return;
       try {
         window.speechSynthesis.cancel();
-        const clean = String(text).replace(/[*_`#>\[\]]/g, '').trim();
+        let clean = String(text)
+          .replace(/```[\s\S]*?```/g, ' ')
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/[*_`#>\[\]|]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
         if (!clean) return;
         const utt = new SpeechSynthesisUtterance(clean);
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (voices && voices.length) {
+          const preferred = voices.find(v => /^en-US/i.test(v.lang) && /(Google|Natural|Aria|Guy|Jenny|Samantha)/i.test(v.name))
+            || voices.find(v => /^en/i.test(v.lang));
+          if (preferred) utt.voice = preferred;
+        }
         utt.rate = 1.03;
+        aiSpeaking = true;
+        updateVoiceModeButtonsUI();
+        utt.onend = () => { aiSpeaking = false; updateVoiceModeButtonsUI(); };
+        utt.onerror = () => { aiSpeaking = false; updateVoiceModeButtonsUI(); };
         window.speechSynthesis.speak(utt);
-      } catch (e) {}
+      } catch (e) {
+        aiSpeaking = false;
+        updateVoiceModeButtonsUI();
+      }
+    }
+
+    async function startAiVoiceWithMode(mode) {
+      if (aiGenerating) return;
+      const targetMode = (mode === 'audio_to_audio') ? 'audio_to_audio' : 'audio_to_text';
+      const prevMode = aiConfig.voiceMode;
+      aiConfig.voiceMode = targetMode;
+      aiConfig.speakReplies = (targetMode === 'audio_to_audio');
+      if (targetMode !== 'audio_to_audio') stopAiSpeech();
+      saveAiConfig();
+      updateVoiceModeButtonsUI();
+
+      if (aiListening) {
+        if (prevMode === targetMode) {
+          stopAiVoiceInput();
+        } else {
+          setVoiceUiState(true);
+        }
+        return;
+      }
+      await toggleAiVoiceInput();
     }
 
     async function toggleAiVoiceInput() {
@@ -8629,7 +8775,7 @@ Quotation Requirements:
         stopAiVoiceInput();
         return;
       }
-      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      stopAiSpeech();
 
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRec) {
@@ -8916,6 +9062,54 @@ Quotation Requirements:
                 },
                 required: ['name']
               }
+            }
+          }
+        }
+      },
+      {
+        name: 'navigate_portal_view',
+        description: 'Navigate the webpage directly to any tab, section, itinerary row, route leg, checklist item, or detail popup and highlight it visually so the user sees that exact data on screen. Use whenever the user says "show me", "open that", "take me there", or asks to view something on the webpage.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            tab: {
+              type: 'STRING',
+              enum: ['route', 'flight', 'vehicle', 'engine', 'checklist', 'settings', 'mydocs', 'alldocs'],
+              description: 'Sidebar tab to open'
+            },
+            section: {
+              type: 'STRING',
+              enum: [
+                'route_kpi', 'route_map_link', 'route_table', 'skip_keep',
+                'flight_kpi', 'flight_outbound', 'flight_return', 'flight_baggage',
+                'vehicle_operators', 'vehicle_checklist', 'vehicle_email',
+                'validation_banner', 'budget_kpis', 'nights_coverage', 'budget_chart', 'ledger_table', 'simulator',
+                'master_checklist',
+                'trip_identity', 'passenger_roster', 'dates_flights_settings', 'budget_settings', 'fuel_settings', 'cloud_sync',
+                'my_documents', 'all_documents'
+              ],
+              description: 'Specific panel section to scroll to and highlight'
+            },
+            modal: {
+              type: 'STRING',
+              enum: ['none', 'conflicts', 'nights', 'budget', 'party', 'readiness', 'drive', 'not_yet_done', 'leg_map', 'mode_guide'],
+              description: 'Optional popup modal to open for drill-down inspection'
+            },
+            legIndex: {
+              type: 'INTEGER',
+              description: 'Route leg number (0..8) to scroll to in Route & Map or open inside Google Maps / Mode Guide modal'
+            },
+            rowId: {
+              type: 'STRING',
+              description: 'Itinerary ledger row ID (e.g. r-0, r-3b, r-4a, r-8) to scroll to and highlight in Tab 04'
+            },
+            checklistQuery: {
+              type: 'STRING',
+              description: 'Checklist item ID (e.g. mc-14) or keyword to scroll to and highlight in Tab 05'
+            },
+            searchText: {
+              type: 'STRING',
+              description: 'Optional keyword/name to find and highlight a matching row, operator, traveler, or document in the tab'
             }
           }
         }
@@ -9318,7 +9512,193 @@ Quotation Requirements:
         };
       }
 
+      if (name === 'navigate_portal_view') {
+        return navigatePortalView(a);
+      }
+
       return { error: `Unknown tool: ${name}` };
+    }
+
+    let aiSpotlightTimer = null;
+    function spotlightPortalElement(el) {
+      if (!el) return;
+      document.querySelectorAll('.ai-nav-spotlight').forEach(node => node.classList.remove('ai-nav-spotlight'));
+      if (aiSpotlightTimer) { clearTimeout(aiSpotlightTimer); aiSpotlightTimer = null; }
+      const apply = () => {
+        try {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } catch (e) {
+          try { el.scrollIntoView(true); } catch (e2) {}
+        }
+        el.classList.add('ai-nav-spotlight');
+        aiSpotlightTimer = setTimeout(() => {
+          el.classList.remove('ai-nav-spotlight');
+        }, 3800);
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(apply));
+      } else {
+        apply();
+      }
+    }
+
+    function resolvePortalSectionElement(sectionKey) {
+      const wrapCard = sel => {
+        const el = document.querySelector(sel);
+        return el ? (el.closest('.card, .route-link-card, .validation-banner, .table-wrap') || el) : null;
+      };
+      switch (sectionKey) {
+        case 'route_kpi': return document.getElementById('route-kpi-grid');
+        case 'route_map_link': return wrapCard('#gmaps-route-text');
+        case 'route_table': return wrapCard('#route-table-body');
+        case 'skip_keep': return wrapCard('#skip-keep-grid');
+        case 'flight_kpi': return document.getElementById('flight-kpi-grid');
+        case 'flight_outbound': return wrapCard('#flight-outbound-details');
+        case 'flight_return': return wrapCard('#flight-return-details');
+        case 'flight_baggage': return wrapCard('#flight-baggage-copy');
+        case 'vehicle_operators': return wrapCard('#operators-table-body');
+        case 'vehicle_checklist': return wrapCard('#vehicle-checklist');
+        case 'vehicle_email': return wrapCard('#email-template-text');
+        case 'validation_banner': return document.getElementById('validation-banner');
+        case 'budget_kpis': return wrapCard('#kpi-budget-card') ? document.querySelector('#kpi-budget-card').closest('.kpi-grid') : null;
+        case 'nights_coverage': return wrapCard('#nights-strip');
+        case 'budget_chart': return wrapCard('#budget-chart');
+        case 'ledger_table': return wrapCard('#engine-table-body');
+        case 'simulator': return wrapCard('#panel-engine .preset-bar');
+        case 'master_checklist': return wrapCard('#master-checklist-container');
+        case 'trip_identity': return wrapCard('#set-title');
+        case 'passenger_roster': return wrapCard('#passenger-roster-body');
+        case 'dates_flights_settings': return wrapCard('#set-jro-arr');
+        case 'budget_settings': return wrapCard('#set-max-budget');
+        case 'fuel_settings': return wrapCard('#set-fuel-tzs');
+        case 'cloud_sync': return wrapCard('#cloud-url');
+        case 'my_documents': return wrapCard('#mydocs-list');
+        case 'all_documents': return wrapCard('#alldocs-list');
+        default: return null;
+      }
+    }
+
+    function navigatePortalView(a = {}) {
+      if (typeof closeSummaryModal === 'function') closeSummaryModal();
+      if (typeof closeLegMapModal === 'function') closeLegMapModal();
+      if (typeof closeNotYetDoneModal === 'function') closeNotYetDoneModal();
+      if (typeof closeVaultModal === 'function') closeVaultModal();
+
+      const validTabs = new Set(['route', 'flight', 'vehicle', 'engine', 'checklist', 'settings', 'mydocs', 'alldocs']);
+      const SECTION_TO_TAB = {
+        route_kpi: 'route', route_map_link: 'route', route_table: 'route', skip_keep: 'route',
+        flight_kpi: 'flight', flight_outbound: 'flight', flight_return: 'flight', flight_baggage: 'flight',
+        vehicle_operators: 'vehicle', vehicle_checklist: 'vehicle', vehicle_email: 'vehicle',
+        validation_banner: 'engine', budget_kpis: 'engine', nights_coverage: 'engine',
+        budget_chart: 'engine', ledger_table: 'engine', simulator: 'engine',
+        master_checklist: 'checklist',
+        trip_identity: 'settings', passenger_roster: 'settings', dates_flights_settings: 'settings',
+        budget_settings: 'settings', fuel_settings: 'settings', cloud_sync: 'settings',
+        my_documents: 'mydocs', all_documents: 'alldocs'
+      };
+
+      const modal = (a.modal && a.modal !== 'none') ? String(a.modal) : '';
+      let resolvedTab = (a.tab && validTabs.has(a.tab))
+        ? a.tab
+        : ((a.section && SECTION_TO_TAB[a.section]) || '');
+
+      if (!resolvedTab) {
+        if (a.rowId) resolvedTab = 'engine';
+        else if (a.checklistQuery) resolvedTab = 'checklist';
+        else if (a.legIndex !== undefined && a.legIndex !== null) resolvedTab = 'route';
+        else if (modal === 'leg_map' || modal === 'mode_guide') resolvedTab = 'route';
+        else if (modal === 'readiness') resolvedTab = 'checklist';
+        else if (modal === 'party') resolvedTab = 'settings';
+        else if (modal === 'conflicts' || modal === 'nights' || modal === 'budget' || modal === 'drive') resolvedTab = 'engine';
+      }
+
+      if (resolvedTab) switchTab(resolvedTab);
+
+      let targetEl = null;
+      let targetLabel = resolvedTab ? `Tab: ${resolvedTab}` : 'Dashboard';
+
+      if (a.rowId && resolvedTab === 'engine') {
+        targetEl = document.querySelector(`#engine-table-body tr[data-row-id="${CSS && CSS.escape ? CSS.escape(a.rowId) : a.rowId}"]`);
+        if (targetEl) targetLabel = `Itinerary row ${a.rowId}`;
+      }
+
+      if (!targetEl && a.legIndex !== undefined && a.legIndex !== null && resolvedTab === 'route') {
+        const li = Number(a.legIndex);
+        if (!isNaN(li)) {
+          if (appState.routeFilter !== 'all') filterRouteLegs('all');
+          targetEl = document.querySelector(`#route-table-body tr[data-leg-idx="${li}"]`);
+          if (targetEl) targetLabel = `Route Leg ${li}`;
+        }
+      }
+
+      if (!targetEl && a.checklistQuery && resolvedTab === 'checklist') {
+        if (appState.checklistCatFilter !== 'All') setChecklistCat('All');
+        const q = String(a.checklistQuery).trim().toLowerCase();
+        const matchItem = (appState.masterChecklist || []).find(c =>
+          String(c.id || '').toLowerCase() === q ||
+          String(c.title || '').toLowerCase().includes(q) ||
+          String(c.desc || '').toLowerCase().includes(q)
+        );
+        if (matchItem) {
+          const allCards = Array.from(document.querySelectorAll('#master-checklist-container .check-item'));
+          targetEl = allCards.find(el => {
+            const tEl = el.querySelector('.check-title');
+            return tEl && tEl.textContent.trim() === String(matchItem.title || '').trim();
+          }) || null;
+          if (targetEl) targetLabel = `Checklist: ${matchItem.title}`;
+        }
+      }
+
+      if (!targetEl && a.searchText && resolvedTab) {
+        const panel = document.getElementById('panel-' + resolvedTab);
+        const q = String(a.searchText).trim().toLowerCase();
+        if (panel && q) {
+          const candidates = panel.querySelectorAll('tbody tr, .check-item, .doc-card, .figure-card, .skip-keep-card');
+          targetEl = Array.from(candidates).find(el => {
+            if ((el.textContent || '').toLowerCase().includes(q)) return true;
+            const inputs = el.querySelectorAll('input, select');
+            return Array.from(inputs).some(inp => String(inp.value || '').toLowerCase().includes(q));
+          }) || null;
+          if (targetEl) targetLabel = `${resolvedTab} · "${a.searchText}"`;
+        }
+      }
+
+      if (!targetEl && a.section) {
+        targetEl = resolvePortalSectionElement(a.section);
+        if (targetEl) targetLabel = a.section.replace(/_/g, ' ');
+      }
+
+      if (!targetEl && resolvedTab) {
+        targetEl = document.getElementById('panel-' + resolvedTab);
+      }
+
+      if (targetEl) spotlightPortalElement(targetEl);
+
+      if (modal) {
+        if (modal === 'leg_map') {
+          openLegMapModal(a.legIndex !== undefined && a.legIndex !== null ? Number(a.legIndex) : 0);
+          targetLabel = `Google Map (Leg ${a.legIndex !== undefined && a.legIndex !== null ? Number(a.legIndex) : 0})`;
+        } else if (modal === 'mode_guide') {
+          openModeInfoModal(a.legIndex !== undefined && a.legIndex !== null ? Number(a.legIndex) : -1);
+          targetLabel = 'Route Mode Guide';
+        } else if (modal === 'not_yet_done') {
+          openNotYetDoneModal();
+          targetLabel = 'Not Yet Done Audit';
+        } else if (['conflicts', 'nights', 'budget', 'party', 'readiness', 'drive'].includes(modal)) {
+          openSummaryModal(modal);
+          targetLabel = `Summary: ${modal}`;
+        }
+      }
+
+      showToast(`Showing ${targetLabel} on webpage`);
+      return {
+        status: 'navigated',
+        tab: resolvedTab || appState.activeTab,
+        section: a.section || null,
+        modal: modal || null,
+        highlighted: !!targetEl,
+        shownLabel: targetLabel
+      };
     }
 
     function buildAiSystemPrompt() {
@@ -9331,10 +9711,15 @@ Quotation Requirements:
       const viewNote = isReadOnlyView
         ? `CURRENT VIEW: Read-Only Spectator Mode viewing "${activeViewOwnerName}". You MUST NOT call any mutation tools; if the user asks to edit, tell them to switch back to My Plan first.`
         : `CURRENT VIEW: Editable Personal Plan ("${activeViewOwnerName}").`;
+      const voiceNote = (aiConfig.voiceMode === 'audio_to_audio' || aiConfig.speakReplies)
+        ? 'VOICE AUDIO RESPONSE MODE IS ACTIVE: keep your spoken summary natural, concise, and clear for listening (avoid reading raw IDs or long URLs verbatim).'
+        : '';
 
       return `You are the Gemini Expedition Copilot embedded inside "${s.tripTitle} — ${s.subtitle}".
 ${viewNote}
+${voiceNote}
 ALWAYS call the provided tools to read live numbers, conflicts, group comparisons, or to update trip state. NEVER guess numbers or pretend to make an edit without calling the tool.
+IN-PAGE NAVIGATION: Whenever the user says "show me that data in the webpage", "show me", "open that", "take me there", "where is that", or asks to inspect a specific tab, section, night audit, budget breakdown, map leg, itinerary row, 4x4 operator, checklist item, or documents folder, ALWAYS call navigate_portal_view to switch the page directly to that view and highlight it visually on screen!
 TICKET / CONFIRMATION EXTRACTION: When the user uploads or pastes flight tickets, e-tickets, screenshots, or confirmation emails in Edit Mode, ALWAYS extract ALL visible traveler names, origin/destination IATA airport codes, outboundDepart, jroArrival, jroDeparture, returnArrive (all as YYYY-MM-DDTHH:MM), outboundFlightMeta, returnFlightMeta, and total fare, then call apply_ticket_itinerary. Calling apply_ticket_itinerary automatically cascades tripStart, tripEnd, 4x4 airport buffers, route leg date ranges, itinerary row dates, and the traveler roster.
 If the user asks for an impossible or destructive out-of-scope action (such as deleting the entire itinerary or booking real external flights), refuse clearly and do NOT call mutation tools.
 
