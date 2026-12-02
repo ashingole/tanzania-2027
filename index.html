@@ -1045,8 +1045,10 @@
       max-width: 380px;
     }
 
-    /* Collapsible Sidebar & Lodge Link Chips */
+    /* Collapsible Sidebar, Docked AI Side Pane & Lodge Link Chips */
     .app-shell.is-sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+    .app-shell.is-ai-open { grid-template-columns: 285px minmax(0, 1fr) 420px; }
+    .app-shell.is-sidebar-collapsed.is-ai-open { grid-template-columns: minmax(0, 1fr) 420px; }
     .app-shell.is-sidebar-collapsed .sidebar { display: none; }
     .sidebar-expand-tab {
       display: none;
@@ -1094,16 +1096,25 @@
       border-color: var(--secondary);
     }
 
-    @media (max-width: 960px) {
-      .app-shell { grid-template-columns: 1fr; }
+    @media (max-width: 1080px) {
+      .app-shell, .app-shell.is-ai-open { grid-template-columns: 1fr; }
+      .app-shell.is-sidebar-collapsed.is-ai-open { grid-template-columns: 1fr; }
       .sidebar { position: static; height: auto; border-right: none; border-bottom: var(--section-rule); }
       .sidebar-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
       .sidebar-snapshot { margin-top: 0; }
       .asymmetric-grid { grid-template-columns: 1fr; }
       .main-workspace { padding: var(--space-md); }
+      .ai-side-pane {
+        position: fixed !important;
+        right: 0;
+        top: 0;
+        width: min(440px, 100vw);
+        z-index: 950;
+        box-shadow: var(--shadow-modal);
+      }
     }
 
-    /* Airgapped Local AI Copilot Drawer */
+    /* Docked Right-Side Gemini AI Copilot Pane & Voice Mic */
     .ai-status-dot {
       width: 8px;
       height: 8px;
@@ -1116,26 +1127,20 @@
     .ai-status-dot.is-ready { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2); }
     .ai-status-dot.is-error { background: var(--error); }
 
-    .ai-drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 950;
-      background: rgba(20, 22, 24, 0.42);
-      display: flex;
-      justify-content: flex-end;
-    }
-    .ai-drawer {
-      width: min(510px, 100vw);
+    .ai-side-pane {
+      position: sticky;
+      top: 0;
       height: 100vh;
       background: var(--surface-container-low);
       border-left: var(--section-rule);
-      box-shadow: var(--shadow-modal);
+      box-shadow: -4px 0 18px rgba(20, 22, 24, 0.08);
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      z-index: 50;
     }
     .ai-drawer-head {
-      padding: var(--space-md) var(--space-lg);
+      padding: var(--space-md) var(--space-md);
       background: var(--surface-container);
       border-bottom: var(--card-border);
       display: flex;
@@ -1145,10 +1150,29 @@
     }
     .ai-drawer-title {
       font-family: var(--font-headline);
-      font-size: 1.22rem;
+      font-size: 1.15rem;
       font-weight: 700;
       margin: 2px 0 0;
       line-height: 1.2;
+    }
+    .ai-mic-btn {
+      padding: 0 10px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    @keyframes aiMicPulse {
+      0% { box-shadow: 0 0 0 0 rgba(180, 35, 24, 0.45); }
+      70% { box-shadow: 0 0 0 8px rgba(180, 35, 24, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(180, 35, 24, 0); }
+    }
+    .ai-mic-btn.is-recording {
+      background: var(--error) !important;
+      color: #ffffff !important;
+      border-color: var(--error) !important;
+      animation: aiMicPulse 1.3s infinite;
     }
     .ai-controls-bar {
       padding: var(--space-sm) var(--space-lg);
@@ -1569,7 +1593,7 @@
         </div>
         <div id="side-status-pill" class="sidebar-status-pill is-valid">0 Conflicts</div>
         <button type="button" id="side-nyd-pill" class="sidebar-status-pill nyd-pill" onclick="openNotYetDoneModal()">Not Yet Done: 0</button>
-        <button type="button" id="side-ai-pill" class="sidebar-status-pill" style="cursor:pointer; border:1px solid var(--outline-variant); background:var(--surface-container-low); color:var(--on-surface);" onclick="openAiDrawer()">Gemini AI Copilot</button>
+        <button type="button" id="side-ai-pill" class="sidebar-status-pill" style="cursor:pointer; border:1px solid var(--outline-variant); background:var(--surface-container-low); color:var(--on-surface);" onclick="toggleAiDrawer()">Gemini AI Copilot</button>
         <div id="side-sync-badge" class="sync-badge">Local Storage</div>
       </div>
     </aside>
@@ -1615,7 +1639,7 @@
             <i data-lucide="panel-left" aria-hidden="true"></i>
             <span id="sidebar-toggle-label">Hide Nav</span>
           </button>
-          <button type="button" id="header-ai-btn" class="btn btn-primary" onclick="openAiDrawer()" title="Open Gemini Expedition Copilot">
+          <button type="button" id="header-ai-btn" class="btn btn-primary" onclick="toggleAiDrawer()" title="Toggle Docked Gemini Expedition Copilot Side Pane">
             <span class="ai-status-dot is-ready" id="header-ai-dot"></span>
             <i data-lucide="sparkles" aria-hidden="true"></i>
             <span id="header-ai-label">Gemini AI</span>
@@ -2333,6 +2357,68 @@
         <span id="footer-right">Auto-saves locally + optional encrypted Supabase sync.</span>
       </footer>
     </main>
+
+    <!-- Docked Right-Side Gemini Cloud Copilot Pane (Shrinks Main Workspace Width) -->
+    <aside id="ai-side-pane" class="ai-side-pane" hidden aria-label="Gemini Expedition Copilot">
+      <div class="ai-drawer-head">
+        <div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="dossier-pill">Gemini Copilot</span>
+            <span class="tag tag-ok" id="ai-backend-badge">Ready</span>
+          </div>
+          <h3 class="ai-drawer-title" id="ai-drawer-title">Expedition Copilot (Gemini)</h3>
+        </div>
+        <div class="header-actions" style="gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearAiChat()">Clear</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeAiDrawer()" aria-label="Close Gemini Copilot">Hide</button>
+        </div>
+      </div>
+
+      <div class="ai-controls-bar">
+        <div class="ai-controls-row">
+          <select id="ai-model-select" class="select ro-allow" style="flex:1; min-width:170px;" onchange="onAiConfigChange()" aria-label="Select Gemini model">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast · Recommended)</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Reasoning)</option>
+          </select>
+          <span class="tag tag-slate" id="ai-mode-pill">Edit Mode</span>
+        </div>
+        <div class="ai-controls-row" style="font-size:0.78rem; color:var(--on-surface-variant);">
+          <label class="checkbox-field" style="font-size:0.78rem;" title="Automatically send right after you finish speaking">
+            <input type="checkbox" id="ai-voice-autosend" class="ro-allow" checked onchange="onAiConfigChange()">
+            <span>Auto-send voice</span>
+          </label>
+          <label class="checkbox-field" style="font-size:0.78rem;" title="Read Gemini answers aloud using browser speech synthesis">
+            <input type="checkbox" id="ai-tts-toggle" class="ro-allow" onchange="onAiConfigChange()">
+            <span>Speak replies</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="ai-quick-chips" id="ai-quick-chips" aria-label="Sample prompts">
+        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Are there any conflicts where I am in two places at the same time?">Two places at once?</button>
+        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Do we have a place to sleep every night, or are we missing any hotel nights?">Missing hotel nights?</button>
+        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Update the budget cap to $18,000.">Update budget to $18k</button>
+        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Compare my plan with the other travelers in the group.">Compare with group</button>
+        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="How much are we spending on diesel fuel right now, and what if diesel jumps to 5000 TZS per liter?">Fuel cost &amp; 5000 TZS what-if</button>
+      </div>
+
+      <div id="ai-chat-feed" class="ai-chat-feed" aria-live="polite"></div>
+
+      <form class="ai-composer" onsubmit="handleAiChatSubmit(event)">
+        <div class="ai-composer-row">
+          <textarea id="ai-chat-input" class="ro-allow" placeholder="Type or click Mic to ask / update data (e.g. 'Update budget to $18,000')..." rows="2" onkeydown="handleAiInputKeydown(event)"></textarea>
+          <button type="button" id="ai-mic-btn" class="btn btn-secondary ai-mic-btn ro-allow" onclick="toggleAiVoiceInput()" title="Speak a question or data update" aria-label="Voice Mic Input">
+            <i data-lucide="mic" aria-hidden="true"></i>
+          </button>
+          <button type="submit" id="ai-send-btn" class="btn btn-primary">Send</button>
+          <button type="button" id="ai-stop-btn" class="btn btn-danger-ghost" hidden onclick="abortAiGeneration()">Stop</button>
+        </div>
+        <div class="ai-composer-meta">
+          <span id="ai-composer-hint">Type or use Mic · Syncs to your cloud profile · Undo on every edit</span>
+          <span>Enter to send</span>
+        </div>
+      </form>
+    </aside>
   </div>
 
   <!-- Destination Map Pop-Out Modal -->
@@ -2445,57 +2531,6 @@
         <div id="gemini-response-box" class="email-box" style="max-height:380px;">Click "Search with Gemini API" (requires personal key in Tab 06 Settings) or open gemini.google.com / Google Search above.</div>
       </div>
     </div>
-  </div>
-
-  <!-- Slide-Over Gemini Cloud Copilot Drawer -->
-  <div id="ai-drawer-backdrop" class="ai-drawer-backdrop" hidden onclick="if(event.target===this) closeAiDrawer()">
-    <aside class="ai-drawer" role="dialog" aria-modal="true" aria-labelledby="ai-drawer-title">
-      <div class="ai-drawer-head">
-        <div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span class="dossier-pill">Gemini Copilot</span>
-            <span class="tag tag-ok" id="ai-backend-badge">Ready</span>
-          </div>
-          <h3 class="ai-drawer-title" id="ai-drawer-title">Expedition Copilot (Gemini)</h3>
-        </div>
-        <div class="header-actions" style="gap:6px;">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="clearAiChat()">Clear Chat</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="closeAiDrawer()" aria-label="Close Gemini Copilot">Close</button>
-        </div>
-      </div>
-
-      <div class="ai-controls-bar">
-        <div class="ai-controls-row">
-          <select id="ai-model-select" class="select ro-allow" style="flex:1; min-width:200px;" onchange="onAiConfigChange()" aria-label="Select Gemini model">
-            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast · Recommended)</option>
-            <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Reasoning)</option>
-          </select>
-          <span class="tag tag-slate" id="ai-mode-pill">Edit Mode</span>
-        </div>
-      </div>
-
-      <div class="ai-quick-chips" id="ai-quick-chips" aria-label="Sample prompts">
-        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Are there any conflicts where I am in two places at the same time?">Two places at once?</button>
-        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Do we have a place to sleep every night, or are we missing any hotel nights?">Missing hotel nights?</button>
-        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Update the budget cap to $18,000.">Update budget to $18k</button>
-        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="Compare my plan with the other travelers in the group.">Compare with group</button>
-        <button type="button" class="ai-quick-chip" onclick="sendQuickAiPrompt(this.dataset.prompt)" data-prompt="How much are we spending on diesel fuel right now, and what if diesel jumps to 5000 TZS per liter?">Fuel cost &amp; 5000 TZS what-if</button>
-      </div>
-
-      <div id="ai-chat-feed" class="ai-chat-feed" aria-live="polite"></div>
-
-      <form class="ai-composer" onsubmit="handleAiChatSubmit(event)">
-        <div class="ai-composer-row">
-          <textarea id="ai-chat-input" class="ro-allow" placeholder="Ask about conflicts, compare plans, or say 'Update the budget cap to $18,000'..." rows="2" onkeydown="handleAiInputKeydown(event)"></textarea>
-          <button type="submit" id="ai-send-btn" class="btn btn-primary">Send</button>
-          <button type="button" id="ai-stop-btn" class="btn btn-danger-ghost" hidden onclick="abortAiGeneration()">Stop</button>
-        </div>
-        <div class="ai-composer-meta">
-          <span id="ai-composer-hint">Powered by Gemini · Syncs to your cloud profile · Undo on every edit</span>
-          <span>Enter to send · Shift+Enter newline</span>
-        </div>
-      </form>
-    </aside>
   </div>
 
   <!-- Right-Click Context Menu & Toast -->
@@ -5501,7 +5536,7 @@ Quotation Requirements:
 
       const isAllowedTarget = (target) => {
         if (!target || !target.closest) return true;
-        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-drawer-backdrop, #ctx-menu, .sidebar, .top-header, #auth-gate')) return true;
+        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-side-pane, #ctx-menu, .sidebar, .top-header, #auth-gate')) return true;
         if (target.closest('#admin-control-card')) return true;
         // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
         if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #layer-osm, #layer-topo, #layer-sat, #map-show-circuit, #map-show-fuel, #map-gmaps-pin-link')) return true;
@@ -5747,23 +5782,32 @@ Quotation Requirements:
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeContextMenu();
-        const aiDrawer = document.getElementById('ai-drawer-backdrop');
-        if (aiDrawer && !aiDrawer.hidden) closeAiDrawer();
+        const aiPane = document.getElementById('ai-side-pane');
+        if (aiPane && !aiPane.hidden) closeAiDrawer();
       }
     });
     window.addEventListener('scroll', closeContextMenu, true);
 
     // =========================================================================
-    // CLOUD GEMINI EXPEDITION COPILOT (EDGE FUNCTION + 10 LIVE PORTAL TOOLS)
+    // CLOUD GEMINI EXPEDITION COPILOT (DOCKED SIDE PANE + VOICE + 10 LIVE TOOLS)
     // =========================================================================
     let aiConfig = {
-      modelId: 'gemini-2.5-flash'
+      modelId: 'gemini-2.5-flash',
+      voiceAutoSend: true,
+      speakReplies: false
     };
     let aiGenerating = false;
     let aiAbortController = null;
     let aiChatHistory = []; // Gemini contents format: [{ role: 'user'|'model', parts: [...] }]
     let aiUndoStack = {};
     let aiUndoSeq = 1;
+
+    // Voice recognition / audio recording state
+    let aiListening = false;
+    let aiRecognition = null;
+    let aiMediaRecorder = null;
+    let aiMediaStream = null;
+    let aiAudioChunks = [];
 
     function loadAiConfig() {
       try {
@@ -5781,13 +5825,21 @@ Quotation Requirements:
 
     function renderAiSettingsInputs() {
       const sel = document.getElementById('ai-model-select');
+      const autoEl = document.getElementById('ai-voice-autosend');
+      const ttsEl = document.getElementById('ai-tts-toggle');
       if (sel) sel.value = aiConfig.modelId || 'gemini-2.5-flash';
+      if (autoEl) autoEl.checked = aiConfig.voiceAutoSend !== false;
+      if (ttsEl) ttsEl.checked = !!aiConfig.speakReplies;
       updateAiModeBadge();
     }
 
     function onAiConfigChange() {
       const sel = document.getElementById('ai-model-select');
+      const autoEl = document.getElementById('ai-voice-autosend');
+      const ttsEl = document.getElementById('ai-tts-toggle');
       if (sel) aiConfig.modelId = sel.value;
+      if (autoEl) aiConfig.voiceAutoSend = !!autoEl.checked;
+      if (ttsEl) aiConfig.speakReplies = !!ttsEl.checked;
       saveAiConfig();
       updateAiModeBadge();
     }
@@ -5808,6 +5860,9 @@ Quotation Requirements:
       if (badge) {
         if (aiGenerating) {
           badge.textContent = 'Thinking...';
+          badge.className = 'tag tag-warn';
+        } else if (aiListening) {
+          badge.textContent = 'Listening...';
           badge.className = 'tag tag-warn';
         } else if (hasCloud) {
           badge.textContent = 'Gemini Cloud Ready';
@@ -5832,20 +5887,41 @@ Quotation Requirements:
     }
 
     function openAiDrawer() {
-      const backdrop = document.getElementById('ai-drawer-backdrop');
-      if (!backdrop) return;
-      backdrop.hidden = false;
+      const pane = document.getElementById('ai-side-pane');
+      const shell = document.getElementById('app-shell');
+      if (!pane) return;
+      pane.hidden = false;
+      if (shell) shell.classList.add('is-ai-open');
       renderAiSettingsInputs();
       if (document.getElementById('ai-chat-feed').children.length === 0) {
         renderAiWelcomeMessage();
       }
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+      setTimeout(() => {
+        if (budgetChartInstance) budgetChartInstance.resize();
+        if (modalMap) modalMap.invalidateSize();
+      }, 120);
       const input = document.getElementById('ai-chat-input');
       if (input) setTimeout(() => input.focus(), 60);
     }
 
     function closeAiDrawer() {
-      const backdrop = document.getElementById('ai-drawer-backdrop');
-      if (backdrop) backdrop.hidden = true;
+      stopAiVoiceInput();
+      const pane = document.getElementById('ai-side-pane');
+      const shell = document.getElementById('app-shell');
+      if (pane) pane.hidden = true;
+      if (shell) shell.classList.remove('is-ai-open');
+      setTimeout(() => {
+        if (budgetChartInstance) budgetChartInstance.resize();
+        if (modalMap) modalMap.invalidateSize();
+      }, 120);
+    }
+
+    function toggleAiDrawer() {
+      const pane = document.getElementById('ai-side-pane');
+      if (!pane) return;
+      if (pane.hidden) openAiDrawer();
+      else closeAiDrawer();
     }
 
     function renderAiWelcomeMessage() {
@@ -5853,9 +5929,9 @@ Quotation Requirements:
       if (!feed) return;
       feed.innerHTML = '';
       appendAiMessageElement('assistant',
-        'Hello! I am your Gemini Expedition Copilot — works on any phone, Mac, or PC with zero downloads.\n\n' +
-        '• Ask questions like "Are there any conflicts where I am in two places at the same time?" or "Compare my plan with the other travelers".\n' +
-        '• When viewing your own plan, say things like "Update the budget cap to $18,000" and I will update your cloud profile with a 1-click Undo button.\n' +
+        'Hello! I am your Gemini Expedition Copilot — docked beside your dashboard so you can watch changes update live.\n\n' +
+        '• Type or click the Mic icon below to ask questions ("Are there any conflicts?") or update data by voice ("Update the budget cap to $18,000").\n' +
+        '• Every edit updates your cloud profile with a 1-click Undo button.\n' +
         '• When viewing another traveler\'s plan, I automatically lock into Read-Only Spectator mode.'
       );
     }
@@ -5930,7 +6006,165 @@ Quotation Requirements:
     }
 
     function abortAiGeneration() {
+      stopAiVoiceInput();
       if (aiAbortController) aiAbortController.abort();
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    }
+
+    function setVoiceUiState(listening, hintMsg) {
+      aiListening = !!listening;
+      const micBtn = document.getElementById('ai-mic-btn');
+      const hint = document.getElementById('ai-composer-hint');
+      if (micBtn) micBtn.classList.toggle('is-recording', aiListening);
+      if (hint) {
+        hint.textContent = hintMsg || (aiListening
+          ? 'Listening... speak your question or data update (click mic to stop)'
+          : 'Type or use Mic · Syncs to your cloud profile · Undo on every edit');
+      }
+      updateAiModeBadge();
+    }
+
+    function stopAiVoiceInput() {
+      if (aiRecognition) {
+        try { aiRecognition.stop(); } catch (e) {}
+        aiRecognition = null;
+      }
+      if (aiMediaRecorder && aiMediaRecorder.state !== 'inactive') {
+        try { aiMediaRecorder.stop(); } catch (e) {}
+      }
+      if (aiMediaStream) {
+        try { aiMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        aiMediaStream = null;
+      }
+      setVoiceUiState(false);
+    }
+
+    function speakAiReply(text) {
+      if (!aiConfig.speakReplies || typeof window.speechSynthesis === 'undefined' || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const clean = String(text).replace(/[*_`#>\[\]]/g, '').trim();
+        if (!clean) return;
+        const utt = new SpeechSynthesisUtterance(clean);
+        utt.rate = 1.03;
+        window.speechSynthesis.speak(utt);
+      } catch (e) {}
+    }
+
+    async function toggleAiVoiceInput() {
+      if (aiGenerating) return;
+      if (aiListening) {
+        stopAiVoiceInput();
+        return;
+      }
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec) {
+        const input = document.getElementById('ai-chat-input');
+        const baseText = input && input.value.trim() ? (input.value.trim() + ' ') : '';
+        let finalTranscript = '';
+
+        const rec = new SpeechRec();
+        rec.lang = 'en-US';
+        rec.interimResults = true;
+        rec.continuous = false;
+        aiRecognition = rec;
+        setVoiceUiState(true);
+
+        rec.onresult = (ev) => {
+          let interim = '';
+          finalTranscript = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            const tr = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalTranscript += tr;
+            else interim += tr;
+          }
+          if (input) input.value = (baseText + finalTranscript + interim).trim();
+        };
+
+        rec.onerror = (ev) => {
+          const code = ev && ev.error ? ev.error : 'unknown';
+          aiRecognition = null;
+          setVoiceUiState(false);
+          if (code !== 'aborted' && code !== 'no-speech') {
+            showToast('Voice input error: ' + code);
+          }
+        };
+
+        rec.onend = () => {
+          const spoken = (input ? input.value : (baseText + finalTranscript)).trim();
+          aiRecognition = null;
+          setVoiceUiState(false);
+          if (spoken && aiConfig.voiceAutoSend !== false) {
+            handleAiChatSubmit(null, spoken);
+          } else if (input && spoken) {
+            input.focus();
+          }
+        };
+
+        try {
+          rec.start();
+        } catch (err) {
+          aiRecognition = null;
+          setVoiceUiState(false);
+          showToast('Could not start microphone: ' + (err.message || err));
+        }
+        return;
+      }
+
+      // Fallback for browsers without Web Speech API: record audio and send directly to Gemini multimodal
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('Microphone recording is not supported in this browser.');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        aiMediaStream = stream;
+        aiAudioChunks = [];
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+        const recorder = new MediaRecorder(stream, { mimeType });
+        aiMediaRecorder = recorder;
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) aiAudioChunks.push(ev.data);
+        };
+        recorder.onstop = async () => {
+          const chunks = aiAudioChunks.slice();
+          aiAudioChunks = [];
+          aiMediaRecorder = null;
+          if (aiMediaStream) {
+            try { aiMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+            aiMediaStream = null;
+          }
+          setVoiceUiState(false);
+          if (!chunks.length) return;
+          const blob = new Blob(chunks, { type: mimeType });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const dataUrl = String(reader.result || '');
+            const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+            if (b64) handleAiAudioSubmit(b64, mimeType);
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        setVoiceUiState(true, 'Recording audio... click mic again to send to Gemini');
+        recorder.start();
+      } catch (err) {
+        stopAiVoiceInput();
+        showToast('Microphone permission denied or unavailable: ' + (err.message || err));
+      }
+    }
+
+    async function handleAiAudioSubmit(base64Audio, mimeType) {
+      if (aiGenerating || !base64Audio) return;
+      const parts = [
+        { inlineData: { mimeType: mimeType || 'audio/webm', data: base64Audio } },
+        { text: 'Listen to the user voice recording carefully and either answer their question or execute the requested trip dashboard update using the provided tools.' }
+      ];
+      await runGeminiConversationTurn(parts, '🎤 [Voice audio message]');
     }
 
     // -------------------------------------------------------------------------
@@ -6474,9 +6708,13 @@ Checklist IDs: ${chkIndex}`;
       const text = (overrideText !== undefined ? overrideText : (input ? input.value : '')).trim();
       if (!text) return;
       if (input && overrideText === undefined) input.value = '';
+      await runGeminiConversationTurn([{ text }], text);
+    }
 
-      appendAiMessageElement('user', text);
-      aiChatHistory.push({ role: 'user', parts: [{ text }] });
+    async function runGeminiConversationTurn(userParts, userDisplayText) {
+      if (aiGenerating) return;
+      appendAiMessageElement('user', userDisplayText);
+      aiChatHistory.push({ role: 'user', parts: userParts });
       const contents = aiChatHistory.slice(-14).map(m => ({ role: m.role, parts: m.parts }));
 
       const uiBubble = appendAiMessageElement('assistant', 'Thinking...');
@@ -6540,6 +6778,7 @@ Checklist IDs: ${chkIndex}`;
           undoId: turnUndoId
         });
         aiChatHistory.push({ role: 'model', parts: [{ text: finalAnswer }] });
+        speakAiReply(finalAnswer);
       } catch (err) {
         if (uiBubble && uiBubble.bubble) {
           uiBubble.bubble.textContent = (err && err.name === 'AbortError')
