@@ -3274,13 +3274,13 @@
         { id: 'mc-10', cat: 'Insect & Sun',        when: '1 Mo Out',   done: false, title: 'Pack 20–30% Picaridin or 30% DEET Bug Repellent', desc: 'Essential for dusk/dawn at Lake Natron, Serengeti, and Speke Bay.' },
         { id: 'mc-11', cat: 'Insect & Sun',        when: '1 Mo Out',   done: false, title: 'Treat Outerwear & Socks with Permethrin', desc: 'Added barrier against mosquitoes and ticks without skin irritation.' },
         { id: 'mc-12', cat: 'Insect & Sun',        when: '1 Wk Out',   done: false, title: 'Tsetse Fly Color Check (No Dark Blue or Black)', desc: 'Stick to khaki, olive, tan, and beige outer layers—dark blue/black attracts tsetse flies in Grumeti/Serengeti.' },
-        { id: 'mc-13', cat: 'Insect & Sun',        when: '1 Wk Out',   done: false, title: 'SPF 50+ Sunscreen, Lip Balm, Polarized Sunglasses & Sun Hat', desc: 'Equatorial UV is intense even in cool June highlands.' },
+        { id: 'mc-13', cat: 'Insect & Sun',        when: '1 Wk Out',   done: false, title: 'SPF 50+ Sunscreen, Lip Balm, Polarized Sunglasses & Sun Hat', desc: 'Equatorial UV is intense even in cool dry-season highlands.' },
         { id: 'mc-14', cat: 'Lodging & Park Fees', when: '6+ Mo Out',  done: false, title: 'Reserve All 15 Nights + June 30 Day-Use Room', desc: 'Arusha (1n), West Kili (1n), Natron (2n), Karatu (3n), Central Serengeti (3n), Grumeti (2n), Speke Bay (2n), Rim (1n), Day-Use.' },
         { id: 'mc-15', cat: 'Lodging & Park Fees', when: '1 Mo Out',   done: false, title: 'Confirm Cashless Cards for TANAPA & NCAA Gates', desc: 'Tanzanian National Parks & Ngorongoro gates are cashless—bring Visa/Mastercard with international travel notice.' },
         { id: 'mc-16', cat: '4x4 & Provisioning',  when: '6+ Mo Out',  done: false, title: 'Book Extended Land Cruiser + Licensed Driver-Guide', desc: 'Confirm 4–6h replacement guarantee, Lake Natron & Ndabaka Gate route approvals.' },
         { id: 'mc-17', cat: '4x4 & Provisioning',  when: 'On Arrival', done: false, title: 'Arusha Provisioning: eSIMs, Post-2013 USD, TZS & Water', desc: 'Buy Vodacom/Airtel SIMs, withdraw TZS for markets/tips, bring crisp 2013+ USD bills, load water cases.' },
         { id: 'mc-18', cat: 'Gear & Packing',      when: '1 Mo Out',   done: false, title: 'Pack Soft-Sided Duffels Only (Zero Hard Suitcases)', desc: '1 compressible duffel + 1 camera daypack per passenger to fit 7-seater Cruiser cargo bay.' },
-        { id: 'mc-19', cat: 'Gear & Packing',      when: '1 Wk Out',   done: false, title: 'Dust Dry Bags, Binoculars, UK Type G Adapters & Fleece Layers', desc: 'June crater rim mornings drop near 45°F (7°C); pack warm fleece/windbreaker + dust bags for optics.' }
+        { id: 'mc-19', cat: 'Gear & Packing',      when: '1 Wk Out',   done: false, title: 'Dust Dry Bags, Binoculars, UK Type G Adapters & Fleece Layers', desc: 'Dry-season crater rim mornings drop near 45°F (7°C); pack warm fleece/windbreaker + dust bags for optics.' }
       ];
     }
 
@@ -3571,15 +3571,42 @@
         mergedSettings.jroArrival &&
         mergedSettings.jroArrival.slice(0, 10) !== def.rows[0].date;
 
-      if (flightsMoved && (startEndStillDefault || rowsStillAtDefaultAnchor)) {
+      const arrDateStr = (mergedSettings.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(mergedSettings.jroArrival))
+        ? mergedSettings.jroArrival.slice(0, 10)
+        : (mergedSettings.tripStart || '');
+      const depDateStr = (mergedSettings.jroDeparture && /^\d{4}-\d{2}-\d{2}/.test(mergedSettings.jroDeparture))
+        ? mergedSettings.jroDeparture.slice(0, 10)
+        : (mergedSettings.tripEnd || '');
+      const reqNightsCount = (arrDateStr && depDateStr) ? enumerateDates(arrDateStr, depDateStr).length : 0;
+      const overnightRows = Array.isArray(merged.rows) ? merged.rows.filter(r => r && r.overnightStay) : [];
+      const hasOutOfBoundsRows = Array.isArray(merged.rows) && merged.rows.some(r => {
+        if (!r || !r.date) return false;
+        if (arrDateStr && r.date < arrDateStr) return true;
+        if (depDateStr && (r.overnightStay ? r.date >= depDateStr : r.date > depDateStr)) return true;
+        return false;
+      });
+      const hasDurationMismatch = reqNightsCount > 0 && overnightRows.length !== reqNightsCount && overnightRows.some(r => r.bookingStatus === 'Planned');
+      const vehPickDate = (mergedSettings.vehPickup && /^\d{4}-\d{2}-\d{2}/.test(mergedSettings.vehPickup)) ? mergedSettings.vehPickup.slice(0, 10) : '';
+      const vehRetDate = (mergedSettings.vehReturn && /^\d{4}-\d{2}-\d{2}/.test(mergedSettings.vehReturn)) ? mergedSettings.vehReturn.slice(0, 10) : '';
+      const hasStaleVehicleWindow = !!(
+        (arrDateStr && vehPickDate && (vehPickDate < arrDateStr || vehPickDate > shiftIsoDate(arrDateStr, 1))) ||
+        (depDateStr && vehRetDate && vehRetDate !== depDateStr)
+      );
+
+      if (flightsMoved && (startEndStillDefault || rowsStillAtDefaultAnchor || hasOutOfBoundsRows || hasDurationMismatch || hasStaleVehicleWindow)) {
+        const beforeHeal = JSON.stringify({ s: merged.settings, r: merged.rows, l: merged.routeLegs, c: merged.masterChecklist });
         syncAllTripDatesFromFlights(merged, {
           preferFlightDates: startEndStillDefault,
           shiftRows: rowsStillAtDefaultAnchor,
-          prevArrivalDate: def.rows[0].date,
-          adjustVehicle: rowsStillAtDefaultAnchor
+          reconcileDuration: true,
+          prevArrivalDate: rowsStillAtDefaultAnchor ? def.rows[0].date : arrDateStr,
+          adjustVehicle: rowsStillAtDefaultAnchor || hasOutOfBoundsRows || hasDurationMismatch || hasStaleVehicleWindow
         });
+        const afterHeal = JSON.stringify({ s: merged.settings, r: merged.rows, l: merged.routeLegs, c: merged.masterChecklist });
+        if (beforeHeal !== afterHeal) merged.__autoHealedDates = true;
       } else {
         recomputeRouteLegDateRanges(merged);
+        syncDynamicChecklistCopy(merged);
       }
 
       return merged;
@@ -3736,15 +3763,20 @@
           if (error) throw error;
           planRow = data;
         }
+        let wasAutoHealed = false;
         if (planRow && planRow.state) {
           appState = mergeWithDefaults(planRow.state);
           appState.settings.isLocked = !!planRow.is_locked;
+          if (appState.__autoHealedDates) {
+            wasAutoHealed = true;
+            delete appState.__autoHealedDates;
+          }
         } else {
           appState = createDefaultAppState();
         }
         isReadOnlyView = false;
         activeViewOwnerName = (currentProfile && currentProfile.display_name) || currentUser.email;
-        await savePersistedState(false);
+        await savePersistedState(wasAutoHealed);
       } else if (targetKey === 'baseline') {
         const { data, error } = await supabaseClient
           .from('trip_baseline')
@@ -3753,6 +3785,7 @@
           .maybeSingle();
         if (error) throw error;
         appState = (data && data.state) ? mergeWithDefaults(data.state) : createDefaultAppState();
+        if (appState && appState.__autoHealedDates) delete appState.__autoHealedDates;
         const canEditBaseline = !!(currentProfile && currentProfile.is_admin && adminUnlocked);
         isReadOnlyView = !canEditBaseline;
         activeViewOwnerName = 'Shared Baseline Template';
@@ -3767,6 +3800,7 @@
           return loadViewByKey('me');
         }
         appState = mergeWithDefaults(data.state);
+        if (appState && appState.__autoHealedDates) delete appState.__autoHealedDates;
         appState.settings.isLocked = !!data.is_locked;
         isReadOnlyView = (data.user_id !== currentUser.id);
         activeViewOwnerName = data.display_name || data.email;
@@ -4186,23 +4220,62 @@
 
       stateObj.routeLegs.forEach((leg, idx) => {
         const matchingRows = rows
-          .filter(r => Number(r.legIndex) === idx && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')))
-          .map(r => r.date)
-          .sort();
+          .filter(r => r && Number(r.legIndex) === idx && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')))
+          .slice()
+          .sort((a, b) => a.date.localeCompare(b.date) || String(a.start || '').localeCompare(String(b.start || '')));
         if (matchingRows.length > 0) {
-          leg.dateRange = formatLegDateRange(matchingRows[0], matchingRows[matchingRows.length - 1]);
-          cursorDate = shiftIsoDate(matchingRows[matchingRows.length - 1], 1);
-        } else if (cursorDate) {
-          const n = Math.max(0, Number(leg.nightsCount) || 0);
-          const spanEnd = n > 1 ? shiftIsoDate(cursorDate, n - 1) : cursorDate;
-          leg.dateRange = formatLegDateRange(cursorDate, spanEnd);
-          cursorDate = shiftIsoDate(spanEnd, 1);
+          leg.dateRange = formatLegDateRange(matchingRows[0].date, matchingRows[matchingRows.length - 1].date);
+          leg.nightsCount = matchingRows.filter(r => !!r.overnightStay).length;
+          cursorDate = shiftIsoDate(matchingRows[matchingRows.length - 1].date, 1);
+        } else {
+          if (rows.length > 0) leg.nightsCount = 0;
+          if (cursorDate) {
+            const n = Math.max(0, Number(leg.nightsCount) || 0);
+            const spanEnd = n > 1 ? shiftIsoDate(cursorDate, n - 1) : cursorDate;
+            leg.dateRange = formatLegDateRange(cursorDate, spanEnd);
+            cursorDate = shiftIsoDate(spanEnd, 1);
+          }
         }
       });
     }
 
+    function syncDynamicChecklistCopy(stateObj) {
+      if (!stateObj || !Array.isArray(stateObj.masterChecklist)) return;
+      const s = stateObj.settings || {};
+      const arrDate = (s.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(s.jroArrival)) ? s.jroArrival.slice(0, 10) : (s.tripStart || '');
+      const depDate = (s.jroDeparture && /^\d{4}-\d{2}-\d{2}/.test(s.jroDeparture)) ? s.jroDeparture.slice(0, 10) : (s.tripEnd || '');
+      const legs = Array.isArray(stateObj.routeLegs) ? stateObj.routeLegs : [];
+      const reqNights = (arrDate && depDate)
+        ? enumerateDates(arrDate, depDate).length
+        : legs.reduce((a, b) => a + (Number(b.nightsCount) || 0), 0);
+
+      const mc14 = stateObj.masterChecklist.find(c => c && c.id === 'mc-14');
+      if (mc14) {
+        if (!mc14.title || /^Reserve All \d+ Nights \+ .* Day-Use Room$/i.test(mc14.title)) {
+          const depLabel = depDate ? formatShortDate(depDate) : 'Departure';
+          mc14.title = `Reserve All ${reqNights} Nights + ${depLabel} Day-Use Room`;
+        }
+        if (!mc14.desc || /\(\d+n\)|Day-Use/i.test(mc14.desc)) {
+          const legShortLabels = [
+            'JRO/Arusha', 'West Kili', 'Natron', 'Karatu',
+            'Central Serengeti', 'Grumeti', 'Speke Bay', 'Rim', 'Day-Use'
+          ];
+          const parts = [];
+          legs.forEach((lg, idx) => {
+            const n = Number(lg.nightsCount) || 0;
+            if (n > 0) {
+              const nm = legShortLabels[idx] || String(lg.dest || lg.leg || '').split('→').pop().trim().split('(')[0].trim();
+              parts.push(`${nm} (${n}n)`);
+            }
+          });
+          parts.push('Day-Use');
+          mc14.desc = parts.join(', ') + '.';
+        }
+      }
+    }
+
     function syncAllTripDatesFromFlights(stateObj, opts = {}) {
-      if (!stateObj || !stateObj.settings) return { shiftedDays: 0 };
+      if (!stateObj || !stateObj.settings) return { shiftedDays: 0, reconciled: false };
       const s = stateObj.settings;
       const preferFlight = opts.preferFlightDates !== false;
 
@@ -4222,8 +4295,11 @@
       const newArrDate = (s.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(s.jroArrival))
         ? s.jroArrival.slice(0, 10)
         : (s.tripStart || '');
-      const firstRow = Array.isArray(stateObj.rows) && stateObj.rows.length ? stateObj.rows[0] : null;
-      const oldAnchor = opts.prevArrivalDate || (firstRow && firstRow.date) || '';
+      const newDepDate = (s.jroDeparture && /^\d{4}-\d{2}-\d{2}/.test(s.jroDeparture))
+        ? s.jroDeparture.slice(0, 10)
+        : (s.tripEnd || '');
+      const firstRowBefore = Array.isArray(stateObj.rows) && stateObj.rows.length ? stateObj.rows[0] : null;
+      const oldAnchor = opts.prevArrivalDate || (firstRowBefore && firstRowBefore.date) || '';
       const deltaDays = (oldAnchor && newArrDate) ? signedDateDiffDays(oldAnchor, newArrDate) : 0;
 
       if (opts.shiftRows && deltaDays !== 0 && Array.isArray(stateObj.rows)) {
@@ -4240,39 +4316,205 @@
         }
       }
 
-      // Ensure first arrival row never starts before flight landing time
-      if (firstRow && s.jroArrival && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s.jroArrival) && firstRow.date === s.jroArrival.slice(0, 10)) {
-        const arrTime = s.jroArrival.slice(11, 16);
-        if (firstRow.start && firstRow.start < arrTime) {
-          firstRow.start = arrTime;
-          if (!firstRow.end || firstRow.end <= firstRow.start) {
-            const arrMs = Date.parse(s.jroArrival);
-            if (!isNaN(arrMs)) firstRow.end = formatLocalIsoMinute(arrMs + 60 * 60000).slice(11, 16);
+      let reconciled = false;
+      const reqNights = (newArrDate && newDepDate) ? enumerateDates(newArrDate, newDepDate).length : 0;
+      if (opts.reconcileDuration !== false && reqNights >= 1 && Array.isArray(stateObj.rows) && stateObj.rows.length > 0) {
+        const isStayPut = r => {
+          if (!r || !r.overnightStay) return false;
+          const from = String(r.fromLocation || '').trim().toLowerCase();
+          const to = String(r.toLocation || '').trim().toLowerCase();
+          return from && to && from === to;
+        };
+
+        let overnightRows = stateObj.rows.filter(r => r && r.overnightStay);
+        if (overnightRows.length > reqNights) {
+          let guard = 0;
+          while (overnightRows.length > reqNights && guard < 10) {
+            guard++;
+            const stayPutPlanned = overnightRows.filter(r => r.bookingStatus === 'Planned' && isStayPut(r));
+            if (!stayPutPlanned.length) break;
+
+            const legCounts = {};
+            overnightRows.forEach(r => {
+              const li = Number(r.legIndex) || 0;
+              legCounts[li] = (legCounts[li] || 0) + 1;
+            });
+
+            stayPutPlanned.sort((a, b) => {
+              const diff = (legCounts[Number(b.legIndex) || 0] || 0) - (legCounts[Number(a.legIndex) || 0] || 0);
+              if (diff !== 0) return diff;
+              if (a.id === 'r-3c') return -1;
+              if (b.id === 'r-3c') return 1;
+              return stateObj.rows.indexOf(b) - stateObj.rows.indexOf(a);
+            });
+
+            const removeTarget = stayPutPlanned[0];
+            const idxInRows = stateObj.rows.indexOf(removeTarget);
+            if (idxInRows >= 0) {
+              stateObj.rows.splice(idxInRows, 1);
+              reconciled = true;
+              overnightRows = stateObj.rows.filter(r => r && r.overnightStay);
+            } else {
+              break;
+            }
           }
+        } else if (overnightRows.length < reqNights && (reqNights - overnightRows.length) <= 7) {
+          let guard = 0;
+          while (overnightRows.length < reqNights && guard < 7) {
+            guard++;
+            const stayPutPool = overnightRows.filter(isStayPut);
+            if (!stayPutPool.length) break;
+            const preferredOrder = [4, 3, 6, 5, 2];
+            let anchor = null;
+            for (const li of preferredOrder) {
+              const hits = stayPutPool.filter(r => Number(r.legIndex) === li);
+              if (hits.length) { anchor = hits[hits.length - 1]; break; }
+            }
+            if (!anchor) anchor = stayPutPool[stayPutPool.length - 1];
+
+            const anchorIdx = stateObj.rows.indexOf(anchor);
+            const legMeta = Array.isArray(stateObj.routeLegs) ? stateObj.routeLegs[Number(anchor.legIndex) || 0] : null;
+            const baseLabel = (anchor.toLocation || (legMeta ? legMeta.dest.split('→').pop() : 'Safari Base')).trim();
+            const extRow = {
+              id: 'r-ext-' + Date.now() + '-' + guard,
+              legIndex: Number(anchor.legIndex) || 0,
+              leg: `Leg ${Number(anchor.legIndex) || 0}: ${baseLabel} Extra Safari / Rest Day`,
+              date: anchor.date,
+              start: anchor.start || '07:30',
+              end: anchor.end || '17:00',
+              fromLocation: anchor.toLocation || anchor.fromLocation,
+              toLocation: anchor.toLocation || anchor.fromLocation,
+              overnightStay: true,
+              bookingStatus: 'Planned',
+              accomm: Number(anchor.accomm) || 0,
+              transit: Math.min(Number(anchor.transit) || 0, 350),
+              drive: Math.min(Number(anchor.drive) || 1.5, 2.5)
+            };
+            stateObj.rows.splice(anchorIdx + 1, 0, extRow);
+            reconciled = true;
+            overnightRows = stateObj.rows.filter(r => r && r.overnightStay);
+          }
+        }
+
+        const hasOutOfBounds = stateObj.rows.some(r => {
+          if (!r || !r.date) return true;
+          if (newArrDate && r.date < newArrDate) return true;
+          if (newDepDate && (r.overnightStay ? r.date >= newDepDate : r.date > newDepDate)) return true;
+          return false;
+        });
+        if (reconciled || (opts.shiftRows && deltaDays !== 0) || hasOutOfBounds) {
+          let overnightIdx = 0;
+          let lastAssignedDate = newArrDate;
+          stateObj.rows.forEach(r => {
+            if (!r) return;
+            if (r.overnightStay) {
+              const targetDate = newArrDate ? shiftIsoDate(newArrDate, overnightIdx) : r.date;
+              if (r.date !== targetDate) reconciled = true;
+              r.date = targetDate;
+              lastAssignedDate = targetDate;
+              overnightIdx++;
+            } else {
+              const hasLaterOvernight = stateObj.rows.slice(stateObj.rows.indexOf(r) + 1).some(x => x && x.overnightStay);
+              const targetDate = hasLaterOvernight ? lastAssignedDate : (newDepDate || shiftIsoDate(newArrDate, overnightIdx));
+              if (targetDate && r.date !== targetDate) {
+                r.date = targetDate;
+                reconciled = true;
+              }
+            }
+          });
         }
       }
 
+      const arrMs = Date.parse(s.jroArrival);
+      const depMs = Date.parse(s.jroDeparture);
+      const arrBufMs = (Number(s.arrivalClearanceMins) || 90) * 60000;
+      const depBufMs = (Number(s.departureBufferMins) || 180) * 60000;
+
       if (opts.adjustVehicle !== false) {
-        const arrMs = Date.parse(s.jroArrival);
-        const depMs = Date.parse(s.jroDeparture);
-        const arrBufMs = (Number(s.arrivalClearanceMins) || 90) * 60000;
-        const depBufMs = (Number(s.departureBufferMins) || 180) * 60000;
         if (!isNaN(arrMs)) {
           const pickMs = Date.parse(s.vehPickup);
-          if (isNaN(pickMs) || pickMs < arrMs + arrBufMs) {
-            s.vehPickup = formatLocalIsoMinute(arrMs + arrBufMs);
+          const pickDate = (s.vehPickup && /^\d{4}-\d{2}-\d{2}/.test(s.vehPickup)) ? s.vehPickup.slice(0, 10) : '';
+          const nextMorningDate = shiftIsoDate(newArrDate, 1);
+          const pickOutOfSpan = newArrDate && (!pickDate || pickDate < newArrDate || pickDate > nextMorningDate);
+          if (isNaN(pickMs) || pickMs < arrMs + arrBufMs || pickOutOfSpan) {
+            const arrHour = new Date(arrMs).getHours();
+            const nextMorningMs = Date.parse(`${nextMorningDate}T08:00:00`);
+            if (arrHour >= 15 && !isNaN(nextMorningMs) && nextMorningMs >= arrMs + arrBufMs) {
+              s.vehPickup = `${nextMorningDate}T08:00`;
+            } else {
+              s.vehPickup = formatLocalIsoMinute(arrMs + arrBufMs);
+            }
           }
         }
         if (!isNaN(depMs)) {
           const retMs = Date.parse(s.vehReturn);
-          if (isNaN(retMs) || retMs > depMs - depBufMs) {
-            s.vehReturn = formatLocalIsoMinute(depMs - depBufMs);
+          const retDate = (s.vehReturn && /^\d{4}-\d{2}-\d{2}/.test(s.vehReturn)) ? s.vehReturn.slice(0, 10) : '';
+          const retWrongDate = newDepDate && retDate !== newDepDate;
+          if (isNaN(retMs) || retMs > depMs - depBufMs || retWrongDate) {
+            const eveningCapMs = Date.parse(`${newDepDate}T17:30:00`);
+            const targetRetMs = (!isNaN(eveningCapMs) && eveningCapMs <= depMs - depBufMs) ? eveningCapMs : (depMs - depBufMs);
+            s.vehReturn = formatLocalIsoMinute(targetRetMs);
           }
         }
       }
 
+      // Clamp arrival-day row, pickup-day driving rows, and departure-day row against flight/4x4 windows
+      const firstRow = Array.isArray(stateObj.rows) && stateObj.rows.length ? stateObj.rows[0] : null;
+      if (firstRow && s.jroArrival && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s.jroArrival) && firstRow.date === s.jroArrival.slice(0, 10)) {
+        const arrTime = s.jroArrival.slice(11, 16);
+        if (!firstRow.start || firstRow.start < arrTime) {
+          firstRow.start = arrTime;
+        }
+        const minDurMs = Math.max(30, Math.round((Number(firstRow.drive) || 0.25) * 60)) * 60000;
+        const startMs = Date.parse(`${firstRow.date}T${firstRow.start}:00`);
+        const endMs = firstRow.end ? Date.parse(`${firstRow.date}T${firstRow.end}:00`) : NaN;
+        const dayCapMs = Date.parse(`${firstRow.date}T23:59:00`);
+        if (!isNaN(startMs) && (isNaN(endMs) || endMs < startMs + minDurMs)) {
+          firstRow.end = formatLocalIsoMinute(Math.min(dayCapMs, startMs + minDurMs)).slice(11, 16);
+        }
+      }
+
+      if (Array.isArray(stateObj.rows) && s.vehPickup && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s.vehPickup)) {
+        const pickDate = s.vehPickup.slice(0, 10);
+        const pickTime = s.vehPickup.slice(11, 16);
+        stateObj.rows.forEach(r => {
+          if (!r || r.date !== pickDate || !(Number(r.drive) > 0) || !(Number(r.legIndex) > 0)) return;
+          if (!r.start || r.start < pickTime) {
+            r.start = pickTime;
+            const sMs = Date.parse(`${r.date}T${r.start}:00`);
+            const eMs = r.end ? Date.parse(`${r.date}T${r.end}:00`) : NaN;
+            const needMs = (Number(r.drive) || 1) * 3600000 + 30 * 60000;
+            const capMs = Date.parse(`${r.date}T21:00:00`);
+            if (!isNaN(sMs) && (isNaN(eMs) || eMs < sMs + needMs)) {
+              r.end = formatLocalIsoMinute(Math.min(capMs, sMs + needMs)).slice(11, 16);
+            }
+          }
+        });
+      }
+
+      if (Array.isArray(stateObj.rows) && newDepDate && s.vehReturn && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s.vehReturn)) {
+        const retDate = s.vehReturn.slice(0, 10);
+        const retTime = s.vehReturn.slice(11, 16);
+        if (retDate === newDepDate) {
+          stateObj.rows.forEach(r => {
+            if (!r || r.date !== newDepDate || r.overnightStay) return;
+            if (!r.end || r.end > retTime) {
+              r.end = retTime;
+              const eMs = Date.parse(`${r.date}T${r.end}:00`);
+              const sMs = r.start ? Date.parse(`${r.date}T${r.start}:00`) : NaN;
+              const needMs = Math.max(60 * 60000, (Number(r.drive) || 0) * 3600000 + 60 * 60000);
+              const floorMs = Date.parse(`${r.date}T05:30:00`);
+              if (!isNaN(eMs) && (isNaN(sMs) || (eMs - sMs) < needMs)) {
+                r.start = formatLocalIsoMinute(Math.max(floorMs, eMs - needMs)).slice(11, 16);
+              }
+            }
+          });
+        }
+      }
+
       recomputeRouteLegDateRanges(stateObj);
-      return { shiftedDays: deltaDays };
+      syncDynamicChecklistCopy(stateObj);
+      return { shiftedDays: deltaDays, reconciled };
     }
 
     function getSelectedOperator() {
@@ -4403,6 +4645,11 @@
       }
 
       // 3. Row Intervals, Drive Realism, Bounds & Cross-Entity Time Checks
+      const arrivalDateStr = s.jroArrival ? s.jroArrival.slice(0, 10) : s.tripStart;
+      const departureDateStr = s.jroDeparture ? s.jroDeparture.slice(0, 10) : s.tripEnd;
+      const requiredNights = enumerateDates(arrivalDateStr, departureDateStr);
+      const requiredNightSet = new Set(requiredNights);
+
       const parsedIntervals = [];
       const nightCounts = {};
       let plannedNights = 0, reservedNights = 0, paidNights = 0;
@@ -4411,9 +4658,17 @@
         const r = rows[i];
         if (r.overnightStay && r.date) {
           nightCounts[r.date] = (nightCounts[r.date] || 0) + 1;
-          if (r.bookingStatus === 'Paid') paidNights++;
-          else if (r.bookingStatus === 'Reserved') reservedNights++;
-          else plannedNights++;
+          if (requiredNightSet.has(r.date)) {
+            if (r.bookingStatus === 'Paid') paidNights++;
+            else if (r.bookingStatus === 'Reserved') reservedNights++;
+            else plannedNights++;
+          } else {
+            rowConflictMap[r.id] = 'Extra night outside flights';
+            conflicts.push({
+              type: 'EXTRA OVERNIGHT STAY',
+              detail: `"${r.leg}" (${r.date}) is marked as an overnight stay outside your flight window (${arrivalDateStr} → ${departureDateStr}).`
+            });
+          }
         }
 
         const startMs = r.date && r.start ? Date.parse(`${r.date}T${r.start}:00`) : NaN;
@@ -4493,9 +4748,6 @@
       }
 
       // 6. Night-by-Night Overnight Stay Audit (Arrival Date -> Departure Date - 1)
-      const arrivalDateStr = s.jroArrival ? s.jroArrival.slice(0, 10) : s.tripStart;
-      const departureDateStr = s.jroDeparture ? s.jroDeparture.slice(0, 10) : s.tripEnd;
-      const requiredNights = enumerateDates(arrivalDateStr, departureDateStr);
       const nightAudit = [];
       let coveredNightsCount = 0;
 
@@ -4905,8 +5157,11 @@ Quotation Requirements:
         sel.innerHTML = appState.routeLegs.map((l, idx) => `<option value="${idx}">${escapeHtml(l.leg)}: ${escapeHtml(l.dest.slice(0,26))}</option>`).join('');
       }
       const nd = document.getElementById('new-date');
-      if (nd && !nd.value && appState && appState.settings) {
-        nd.value = appState.settings.tripEnd || appState.settings.tripStart || '';
+      if (nd && appState && appState.settings) {
+        const ts = appState.settings.tripStart || '';
+        const te = appState.settings.tripEnd || '';
+        const outOfBounds = !nd.value || (ts && nd.value < ts) || (te && nd.value > te);
+        if (outOfBounds) nd.value = te || ts || '';
       }
       renderEngineTable();
     }
@@ -5101,6 +5356,12 @@ Quotation Requirements:
       else r[field] = val;
       const tot = document.getElementById('row-total-' + r.id);
       if (tot) tot.textContent = formatMoney((Number(r.accomm) || 0) + (Number(r.transit) || 0));
+      if (field === 'date' || field === 'overnightStay' || field === 'legIndex') {
+        recomputeRouteLegDateRanges(appState);
+        syncDynamicChecklistCopy(appState);
+        renderRouteTab();
+        renderMasterChecklist();
+      }
       renderValidationAndSummary();
       savePersistedState(true);
     }
@@ -5123,6 +5384,10 @@ Quotation Requirements:
         drive: Math.max(0, Number(getVal('new-drive')) || 0)
       };
       appState.rows.push(newRow);
+      recomputeRouteLegDateRanges(appState);
+      syncDynamicChecklistCopy(appState);
+      renderRouteTab();
+      renderMasterChecklist();
       renderEngineTable();
       savePersistedState(true);
       const fb = document.getElementById('add-row-feedback');
@@ -5132,6 +5397,10 @@ Quotation Requirements:
 
     function deleteEngineRow(idx) {
       appState.rows.splice(idx, 1);
+      recomputeRouteLegDateRanges(appState);
+      syncDynamicChecklistCopy(appState);
+      renderRouteTab();
+      renderMasterChecklist();
       renderEngineTable();
       savePersistedState(true);
     }
@@ -5160,25 +5429,49 @@ Quotation Requirements:
       appState.settings = getDefaultSettings();
       appState.rows = getDefaultRows();
       appState.routeLegs = getDefaultRouteLegs();
+      recomputeRouteLegDateRanges(appState);
+      syncDynamicChecklistCopy(appState);
       renderAll();
       savePersistedState(true);
     }
 
     function applyPreset(key) {
-      appState.settings = getDefaultSettings();
+      const curS = appState && appState.settings ? appState.settings : {};
+      const nextSettings = getDefaultSettings();
+      [
+        'originAirport', 'destAirport', 'outboundDepart', 'jroArrival',
+        'jroDeparture', 'returnArrive', 'flightTotalCost', 'flightBookingStatus',
+        'passengers', 'adults', 'kids'
+      ].forEach(k => {
+        if (curS[k] !== undefined && curS[k] !== null && curS[k] !== '') nextSettings[k] = curS[k];
+      });
+      appState.settings = nextSettings;
       appState.rows = getDefaultRows();
+      appState.routeLegs = getDefaultRouteLegs();
+      syncAllTripDatesFromFlights(appState, {
+        preferFlightDates: true,
+        shiftRows: true,
+        prevArrivalDate: appState.rows[0] ? appState.rows[0].date : '',
+        reconcileDuration: true,
+        adjustVehicle: true
+      });
+
       if (key === 'overbudget') {
         appState.settings.maxBudget = 11000;
       } else if (key === 'missingnight') {
-        if (appState.rows[7]) appState.rows[7].overnightStay = false;
+        const target = appState.rows[Math.min(7, Math.max(0, appState.rows.length - 2))];
+        if (target) target.overnightStay = false;
       } else if (key === 'overlap') {
-        if (appState.rows[5]) {
-          appState.rows[5].date = '2027-06-19';
+        if (appState.rows[5] && appState.rows[4]) {
+          appState.rows[5].date = appState.rows[4].date;
           appState.rows[5].start = '11:00';
           appState.rows[5].end = '17:00';
         }
       } else if (key === 'airport') {
-        appState.settings.vehPickup = '2027-06-15T20:45';
+        const arrMs = Date.parse(appState.settings.jroArrival);
+        if (!isNaN(arrMs)) {
+          appState.settings.vehPickup = formatLocalIsoMinute(arrMs + 30 * 60000);
+        }
       }
       renderAll();
       savePersistedState(true);
@@ -5495,6 +5788,7 @@ Quotation Requirements:
         syncAllTripDatesFromFlights(appState, {
           preferFlightDates: true,
           shiftRows: s.jroArrival !== prevArr,
+          reconcileDuration: true,
           prevArrivalDate: prevArr ? prevArr.slice(0, 10) : '',
           adjustVehicle: true
         });
@@ -5504,6 +5798,7 @@ Quotation Requirements:
         document.getElementById('set-veh-ret').value = s.vehReturn || '';
       } else {
         recomputeRouteLegDateRanges(appState);
+        syncDynamicChecklistCopy(appState);
       }
 
       updateSettingsFuelSummary();
@@ -5512,7 +5807,8 @@ Quotation Requirements:
       renderRouteTab();
       renderFlightTab();
       renderVehicleTab();
-      renderEngineTable();
+      renderEngineTab();
+      renderMasterChecklist();
       savePersistedState(true);
     }
 
@@ -6598,10 +6894,25 @@ Quotation Requirements:
         };
       }
 
+      const startRef = (s.jroArrival && /^\d{4}-\d{2}-\d{2}/.test(s.jroArrival)) ? s.jroArrival.slice(0, 10) : (s.tripStart || '');
+      const endRef = (s.jroDeparture && /^\d{4}-\d{2}-\d{2}/.test(s.jroDeparture)) ? s.jroDeparture.slice(0, 10) : (s.tripEnd || startRef);
+      let travelWhen = '2027';
+      if (startRef) {
+        const dA = new Date(startRef + 'T12:00:00');
+        const dB = endRef ? new Date(endRef + 'T12:00:00') : dA;
+        if (!isNaN(dA.getTime()) && !isNaN(dB.getTime())) {
+          if (dA.getMonth() === dB.getMonth() && dA.getFullYear() === dB.getFullYear()) {
+            travelWhen = dA.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+          } else {
+            travelWhen = `${dA.toLocaleDateString('en-US', { month: 'short' })}-${dB.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
+          }
+        }
+      }
+
       return {
         label: `${s.tripTitle} (${s.originAirport} ⇄ ${s.destAirport})`,
         prompt: `Help me research accommodations, bookings, and logistics for our Tanzania Northern Circuit safari (${s.tripStart} to ${s.tripEnd}) for ${pax} travelers (${s.rooms} rooms/tents).`,
-        googleQuery: `Tanzania Northern Circuit accommodations June 2027 ${pax} guests`
+        googleQuery: `Tanzania Northern Circuit accommodations ${travelWhen} ${pax} guests`
       };
     }
 
@@ -8695,6 +9006,8 @@ Quotation Requirements:
         fields.forEach(k => {
           if (a[k] !== undefined && a[k] !== null) row[k] = a[k];
         });
+        recomputeRouteLegDateRanges(appState);
+        syncDynamicChecklistCopy(appState);
         await savePersistedState(true);
         renderAll();
         return { status: 'updated_and_synced', row: { id: row.id, date: row.date, leg: row.leg, accomm: row.accomm, transit: row.transit, bookingStatus: row.bookingStatus, drive: row.drive } };
