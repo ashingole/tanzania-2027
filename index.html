@@ -2912,8 +2912,8 @@
           </div>
 
           <div id="mydocs-dropzone" class="docs-dropzone ro-allow" onclick="triggerMyDocsUpload()">
-            <strong style="display:block; margin-bottom:4px;">Drop flight tickets, hotel confirmations, PDFs, or screenshots here (or click to browse)</strong>
-            <span style="font-size:0.82rem; color:var(--on-surface-variant);">Supports PDF, PNG/JPG/WebP, .eml, .txt, .csv (max 12 MB). Tip: click <strong>Ask Gemini</strong> below any uploaded ticket to auto-fill dates &amp; traveler names.</span>
+            <strong style="display:block; margin-bottom:4px;">Drop flight tickets, passports, eVisas, 4x4 quotes, hotel confirmations, vaccine/insurance PDFs, emails, or screenshots here (or click to browse)</strong>
+            <span style="font-size:0.82rem; color:var(--on-surface-variant);">Supports PDF, PNG/JPG/WebP, .eml, .txt, .csv, .html, .docx, .xlsx, .rtf, .ics (max 12 MB). Tip: click <strong>✨ Scan &amp; Fill</strong> on any uploaded file to correlate it with your plan.</span>
           </div>
 
           <div id="mydocs-list" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -3028,7 +3028,7 @@
       <div id="ai-attach-tray" class="ai-attach-tray" hidden></div>
 
       <form class="ai-composer" onsubmit="handleAiChatSubmit(event)">
-        <input type="file" id="ai-file-input" class="ro-allow" hidden multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.eml,.csv,.md,.json" onchange="handleAiFileInputChange(this)">
+        <input type="file" id="ai-file-input" class="ro-allow" hidden multiple accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.eml,.csv,.md,.json,.html,.htm,.mhtml,.xml,.ics,.docx,.xlsx,.rtf" onchange="handleAiFileInputChange(this)">
         <div class="ai-composer-row">
           <button type="button" id="ai-attach-btn" class="btn btn-secondary ai-mic-btn ro-allow" onclick="triggerAiFileUpload()" title="Attach PDF, screenshot, or flight email (.eml/.txt) — saved privately &amp; checked for duplicates" aria-label="Attach Document">
             <i data-lucide="paperclip" aria-hidden="true"></i>
@@ -7948,6 +7948,12 @@ Quotation Requirements:
       if (name.endsWith('.webp')) return 'image/webp';
       if (name.endsWith('.gif')) return 'image/gif';
       if (name.endsWith('.svg')) return 'image/svg+xml';
+      if (name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.mhtml')) return 'text/html;charset=utf-8';
+      if (name.endsWith('.xml')) return 'application/xml;charset=utf-8';
+      if (name.endsWith('.ics')) return 'text/calendar;charset=utf-8';
+      if (name.endsWith('.docx')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (name.endsWith('.xlsx')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      if (name.endsWith('.rtf')) return 'application/rtf';
       if (/\.(txt|eml|csv|md|json|log)$/i.test(name)) return 'text/plain;charset=utf-8';
       return (doc && doc.mime_type) || 'application/octet-stream';
     }
@@ -7957,6 +7963,12 @@ Quotation Requirements:
       if (isImageDocument(doc)) return 'IMG';
       if (name.endsWith('.pdf') || String((doc && doc.mime_type) || '').includes('pdf')) return 'PDF';
       if (name.endsWith('.eml')) return 'EML';
+      if (name.endsWith('.html') || name.endsWith('.htm') || name.endsWith('.mhtml')) return 'HTML';
+      if (name.endsWith('.docx')) return 'DOCX';
+      if (name.endsWith('.xlsx')) return 'XLSX';
+      if (name.endsWith('.rtf')) return 'RTF';
+      if (name.endsWith('.ics')) return 'ICS';
+      if (name.endsWith('.xml')) return 'XML';
       if (name.endsWith('.csv')) return 'CSV';
       if (name.endsWith('.json')) return 'JSON';
       return 'DOC';
@@ -8779,17 +8791,17 @@ Quotation Requirements:
         const existingName = doc.file_name || doc.name || 'existing document';
         const when = doc.created_at ? ` (${new Date(doc.created_at).toLocaleDateString()})` : '';
         if (doc.content_sha256 && doc.content_sha256 === contentSha256) {
-          return `Duplicate file blocked: "${fileName}" has identical contents to "${existingName}"${when} already saved in your private folder.`;
+          return `Duplicate file blocked: "${fileName}" has identical contents to "${existingName}"${when} already in your folder. Click "✨ Scan & Fill" on "${existingName}" in Your Documents to re-correlate it.`;
         }
         if (normalizedTextSha256 && doc.normalized_text_sha256 && doc.normalized_text_sha256 === normalizedTextSha256) {
-          return `Duplicate information blocked: "${fileName}" contains identical document text to "${existingName}"${when} already in your folder.`;
+          return `Duplicate information blocked: "${fileName}" contains identical text to "${existingName}"${when}. Click "✨ Scan & Fill" on "${existingName}" to re-correlate it.`;
         }
         if (infoFingerprint && doc.info_fingerprint) {
           const newRefs = infoFingerprint.split('|').filter(t => t.startsWith('REF:'));
           const oldRefs = new Set(doc.info_fingerprint.split('|').filter(t => t.startsWith('REF:')));
           const shared = newRefs.filter(t => oldRefs.has(t));
           if (shared.length > 0) {
-            return `Duplicate booking information blocked: "${fileName}" shares confirmation code ${shared[0].replace('REF:', '')} with "${existingName}"${when}.`;
+            return `Duplicate booking information blocked: "${fileName}" shares confirmation code ${shared[0].replace('REF:', '')} with "${existingName}"${when}. Click "✨ Scan & Fill" on "${existingName}" to re-correlate it.`;
           }
         }
       }
@@ -8877,12 +8889,245 @@ Quotation Requirements:
       });
     }
 
+    let docExtractedTextCache = {};
+    let pendingAutoExtractAfterTurn = false;
+
     const SMART_DOC_EXTRACT_PROMPT =
-      'Inspect ALL attached documents carefully (flight tickets, passports, Tanzania eVisas, or lodging confirmations). ' +
-      '(1) For ANY PASSPORT image/PDF: read the holder\'s full name and exact Date of Expiry (convert to YYYY-MM-DD, cross-checking the bottom MRZ line YYMMDD), then IMMEDIATELY call update_passenger for EACH passport holder with currentName, newName (if placeholder), passport=true, and passportExpiry=YYYY-MM-DD. ' +
-      '(2) For ANY VISA / eVISA: read the traveler name and valid-until expiration date (YYYY-MM-DD) and IMMEDIATELY call update_passenger with visa=true and visaExpiry=YYYY-MM-DD. ' +
-      '(3) For ANY FLIGHT TICKET / E-TICKET: extract all flight dates/times (outboundDepart, jroArrival, jroDeparture, returnArrive), airports, fare cost, and EVERY traveler name, then IMMEDIATELY call apply_ticket_itinerary. ' +
-      '(4) For ANY HOTEL / LODGE CONFIRMATION: call update_itinerary_row with confirmed status/cost. Call all needed tools in this turn.';
+      'Inspect ALL attached documents carefully and correlate EVERY relevant detail against the live expedition plan:\n' +
+      '(1) PASSPORTS: extract holder full name & exact Date of Expiry (YYYY-MM-DD, cross-checking bottom MRZ line YYMMDD) and call update_passenger (passport=true, passportExpiry=YYYY-MM-DD).\n' +
+      '(2) VISAS / eVISAS: extract traveler name & valid-until date (YYYY-MM-DD) and call update_passenger (visa=true, visaExpiry=YYYY-MM-DD).\n' +
+      '(3) FLIGHT TICKETS / E-TICKETS: extract dates/times (outboundDepart, jroArrival, jroDeparture, returnArrive), airports, fare cost, confirmation codes, and EVERY traveler name, then call apply_ticket_itinerary.\n' +
+      '(4) HOTEL / LODGE / CAMP CONFIRMATIONS: extract lodge name, check-in/out dates, rate/total cost, and confirmation number, then call update_itinerary_row (bookingStatus, accomm, leg/toLocation if helpful) and optionally update_route_leg (addAccommLink / accomm note).\n' +
+      '(5) 4x4 RENTAL QUOTES / CONTRACTS: extract operator name, daily rate, quote/booking status, and verified contract/rig clauses (replacement guarantee, CDW, Natron/Ndabaka route approvals, roof hatch, dual spares, etc.), then call update_vehicle_operator and/or toggle_vehicle_check (plus toggle_checklist_item("mc-16", true) if Booked & Confirmed).\n' +
+      '(6) VACCINES / YELLOW FEVER / MALARIA RX: call update_passenger (vaccines=true) and toggle_checklist_item for Yellow Fever/routine vaccines ("mc-7") or malaria ("mc-8").\n' +
+      '(7) TRAVEL / AMREF MEDEVAC INSURANCE: call update_passenger (insurance=true) and toggle_checklist_item("mc-4", true).\n' +
+      '(8) PARK PERMITS / TANAPA / NCAA / RECEIPTS / PROVISIONING: update matching itinerary row transit cost via update_itinerary_row or check off matching master checklist items via toggle_checklist_item.\n' +
+      'Call all needed tools first, then end with a clear 3-part Correlation Summary: (a) Updated in Webpage, (b) Conflicts / Mismatches / Admin-Locked Items, and (c) Needs Manual Follow-Up.';
+
+    function decodeBasicXmlEntities(str) {
+      return String(str || '')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&#(\d+);/g, (_, n) => {
+          const code = Number(n);
+          return (code >= 9 && code <= 65535) ? String.fromCharCode(code) : ' ';
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_, h) => {
+          const code = parseInt(h, 16);
+          return (code >= 9 && code <= 65535) ? String.fromCharCode(code) : ' ';
+        });
+    }
+
+    function stripHtmlToReadableText(rawHtml) {
+      const cleaned = String(rawHtml || '')
+        .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<\s*(?:br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/section|\/article)\b[^>]*>/gi, '\n')
+        .replace(/<\s*(?:\/td|\/th)\b[^>]*>/gi, '\t')
+        .replace(/<[^>]+>/g, ' ');
+      return decodeBasicXmlEntities(cleaned)
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+    }
+
+    function stripRtfToText(rawRtf) {
+      let txt = String(rawRtf || '');
+      txt = txt.replace(/\{\\\*(?:[^{}]|\{[^{}]*\})*\}/g, ' ');
+      txt = txt.replace(/\\par[d]?|\\line\b/g, '\n').replace(/\\tab\b/g, '\t');
+      txt = txt.replace(/\\'([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+      txt = txt.replace(/\\u(-?\d+)\??/g, (_, num) => {
+        let code = parseInt(num, 10);
+        if (code < 0) code += 65536;
+        return String.fromCharCode(code);
+      });
+      txt = txt.replace(/\\[a-z]+-?\d*\s?/gi, '');
+      txt = txt.replace(/[{}]/g, '');
+      return txt.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    async function inflateRawZipChunk(compressedBytes) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('DecompressionStream unavailable in this browser.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(compressedBytes);
+      writer.close();
+      const buf = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+
+    async function extractZipEntriesFromBuffer(arrayBuffer) {
+      const entries = {};
+      try {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let eocdOffset = -1;
+        const minOffset = Math.max(0, bytes.length - 65557);
+        for (let i = bytes.length - 22; i >= minOffset; i--) {
+          if (view.getUint32(i, true) === 0x06054b50) {
+            eocdOffset = i;
+            break;
+          }
+        }
+        if (eocdOffset < 0) return entries;
+        const totalEntries = view.getUint16(eocdOffset + 10, true);
+        let cdOffset = view.getUint32(eocdOffset + 16, true);
+        const decoder = new TextDecoder('utf-8', { fatal: false });
+
+        for (let idx = 0; idx < totalEntries && cdOffset + 46 <= bytes.length; idx++) {
+          if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+          const compMethod = view.getUint16(cdOffset + 10, true);
+          const compSize = view.getUint32(cdOffset + 20, true);
+          const nameLen = view.getUint16(cdOffset + 28, true);
+          const extraLen = view.getUint16(cdOffset + 30, true);
+          const commentLen = view.getUint16(cdOffset + 32, true);
+          const localHeaderOff = view.getUint32(cdOffset + 42, true);
+          const entryName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+          cdOffset += 46 + nameLen + extraLen + commentLen;
+
+          if (!entryName || entryName.endsWith('/')) continue;
+          if (localHeaderOff + 30 > bytes.length || view.getUint32(localHeaderOff, true) !== 0x04034b50) continue;
+          const lNameLen = view.getUint16(localHeaderOff + 26, true);
+          const lExtraLen = view.getUint16(localHeaderOff + 28, true);
+          const dataStart = localHeaderOff + 30 + lNameLen + lExtraLen;
+          const dataEnd = Math.min(bytes.length, dataStart + compSize);
+          const slice = bytes.subarray(dataStart, dataEnd);
+          if (compMethod === 0) {
+            entries[entryName] = slice;
+          } else if (compMethod === 8) {
+            try {
+              entries[entryName] = await inflateRawZipChunk(slice);
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      return entries;
+    }
+
+    async function extractOfficeDocumentText(arrayBuffer, fileName) {
+      const lower = String(fileName || '').toLowerCase();
+      const entries = await extractZipEntriesFromBuffer(arrayBuffer);
+      const decoder = new TextDecoder('utf-8', { fatal: false });
+      const entryNames = Object.keys(entries);
+      if (!entryNames.length) return '';
+
+      if (lower.endsWith('.docx')) {
+        const xmlFiles = entryNames
+          .filter(n => /^word\/(?:document|header\d*|footer\d*)\.xml$/i.test(n))
+          .sort((a, b) => (a === 'word/document.xml' ? -1 : b === 'word/document.xml' ? 1 : a.localeCompare(b)));
+        const chunks = [];
+        for (const xf of xmlFiles) {
+          const xml = decoder.decode(entries[xf]);
+          const txt = decodeBasicXmlEntities(
+            xml
+              .replace(/<\/w:p>/gi, '\n')
+              .replace(/<\/w:tr>/gi, '\n')
+              .replace(/<\/w:tc>/gi, '\t')
+              .replace(/<w:tab\b[^>]*\/>/gi, '\t')
+              .replace(/<w:br\b[^>]*\/>/gi, '\n')
+              .replace(/<[^>]+>/g, '')
+          ).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+          if (txt) chunks.push(txt);
+        }
+        return chunks.join('\n\n').trim();
+      }
+
+      if (lower.endsWith('.xlsx')) {
+        const sharedStrings = [];
+        if (entries['xl/sharedStrings.xml']) {
+          const ssXml = decoder.decode(entries['xl/sharedStrings.xml']);
+          const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+          let m;
+          while ((m = siRe.exec(ssXml)) !== null) {
+            const parts = [];
+            const tRe = /<t\b[^>]*>([\s\S]*?)<\/t>/gi;
+            let tm;
+            while ((tm = tRe.exec(m[1])) !== null) parts.push(decodeBasicXmlEntities(tm[1]));
+            sharedStrings.push(parts.join(''));
+          }
+        }
+        const sheetFiles = entryNames
+          .filter(n => /^xl\/worksheets\/sheet\d+\.xml$/i.test(n))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const outSheets = [];
+        for (const sf of sheetFiles) {
+          const sXml = decoder.decode(entries[sf]);
+          const rowLines = [];
+          const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
+          let rm;
+          while ((rm = rowRe.exec(sXml)) !== null) {
+            const cellVals = [];
+            const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/gi;
+            let cm;
+            while ((cm = cellRe.exec(rm[1])) !== null) {
+              const attrs = cm[1] || '';
+              const inner = cm[2] || '';
+              const typeM = attrs.match(/\bt="([^"]+)"/i);
+              const cType = typeM ? typeM[1] : '';
+              if (cType === 'inlineStr') {
+                const tm = inner.match(/<t\b[^>]*>([\s\S]*?)<\/t>/i);
+                cellVals.push(tm ? decodeBasicXmlEntities(tm[1]).trim() : '');
+              } else {
+                const vm = inner.match(/<v\b[^>]*>([\s\S]*?)<\/v>/i);
+                const rawVal = vm ? decodeBasicXmlEntities(vm[1]).trim() : '';
+                if (cType === 's') {
+                  const sIdx = parseInt(rawVal, 10);
+                  cellVals.push(!isNaN(sIdx) && sharedStrings[sIdx] !== undefined ? sharedStrings[sIdx].trim() : rawVal);
+                } else {
+                  cellVals.push(rawVal);
+                }
+              }
+            }
+            const joined = cellVals.filter(v => v !== '').join('\t');
+            if (joined) rowLines.push(joined);
+          }
+          if (rowLines.length) {
+            outSheets.push(`[Sheet: ${sf.split('/').pop()}]\n${rowLines.join('\n')}`);
+          }
+        }
+        return outSheets.join('\n\n').trim();
+      }
+      return '';
+    }
+
+    function isStructuredTextUpload(fileName, mime) {
+      const m = String(mime || '').toLowerCase();
+      const fn = String(fileName || '').toLowerCase();
+      return (
+        m.startsWith('text/') ||
+        m === 'message/rfc822' ||
+        m === 'application/json' ||
+        m === 'application/xml' ||
+        m === 'application/rtf' ||
+        m.includes('wordprocessingml') ||
+        m.includes('spreadsheetml') ||
+        /\.(txt|eml|csv|md|json|html?|mhtml|xml|ics|rtf|docx|xlsx)$/i.test(fn)
+      );
+    }
+
+    async function extractStructuredTextFromBuffer(arrayBuffer, fileName, mime) {
+      const fn = String(fileName || '').toLowerCase();
+      if (fn.endsWith('.docx') || fn.endsWith('.xlsx')) {
+        return await extractOfficeDocumentText(arrayBuffer, fn);
+      }
+      const rawText = new TextDecoder('utf-8', { fatal: false }).decode(arrayBuffer);
+      if (fn.endsWith('.html') || fn.endsWith('.htm') || fn.endsWith('.mhtml') || String(mime || '').toLowerCase().includes('text/html')) {
+        return stripHtmlToReadableText(rawText);
+      }
+      if (fn.endsWith('.rtf') || String(mime || '').toLowerCase().includes('rtf')) {
+        return stripRtfToText(rawText);
+      }
+      return rawText;
+    }
 
     async function prepareImageBase64ForGemini(blob, mimeType) {
       const m = String(mimeType || blob.type || '').toLowerCase();
@@ -8931,8 +9176,13 @@ Quotation Requirements:
       let outMime = mime;
       let textContent = doc.cachedText || '';
       const blob = await fetchTypedDocumentBlob(doc);
-      if (/text\/|rfc822|json|csv|markdown/i.test(blob.type) || /\.(txt|eml|csv|md|json)$/i.test(doc.file_name)) {
-        textContent = await blob.text();
+      if (isStructuredTextUpload(doc.file_name, blob.type || mime)) {
+        if (!textContent || /\.(docx|xlsx|html?|mhtml|rtf)$/i.test(doc.file_name)) {
+          const buf = await blob.arrayBuffer();
+          textContent = await extractStructuredTextFromBuffer(buf, doc.file_name, blob.type || mime);
+        } else {
+          textContent = await blob.text();
+        }
       } else if (mime.startsWith('image/')) {
         const prep = await prepareImageBase64ForGemini(blob, mime);
         base64Data = prep.base64Data;
@@ -8963,11 +9213,11 @@ Quotation Requirements:
           showAiDocError(`File "${fileName}" exceeds the 12 MB limit.`);
           continue;
         }
-        const mime = file.type || (fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : (fileName.toLowerCase().endsWith('.eml') ? 'message/rfc822' : 'text/plain'));
-        const isText = mime.startsWith('text/') || mime === 'message/rfc822' || /\.(txt|eml|csv|md|json)$/i.test(fileName);
+        const mime = file.type || inferDocumentMimeType({ file_name: fileName });
+        const isText = isStructuredTextUpload(fileName, mime);
         const isBinaryInline = mime === 'application/pdf' || mime.startsWith('image/');
         if (!isText && !isBinaryInline) {
-          showAiDocError(`Unsupported file type "${fileName}". Please upload PDF, PNG/JPG/WebP screenshot, or .eml/.txt email files.`);
+          showAiDocError(`Unsupported file type "${fileName}". Please upload PDF, PNG/JPG/WebP, .eml, .txt, .csv, .html, .docx, .xlsx, .rtf, or .ics.`);
           continue;
         }
 
@@ -8980,7 +9230,11 @@ Quotation Requirements:
         let aiMime = mime;
 
         if (isText) {
-          textContent = new TextDecoder().decode(buf);
+          textContent = await extractStructuredTextFromBuffer(buf, fileName, mime);
+          if ((fileName.toLowerCase().endsWith('.docx') || fileName.toLowerCase().endsWith('.xlsx')) && !textContent) {
+            showAiDocError(`Could not extract readable text from "${fileName}". Try exporting as PDF or CSV and uploading again.`);
+            continue;
+          }
           const norm = textContent.toLowerCase().replace(/\s+/g, ' ').trim();
           if (norm) {
             normalizedTextSha256 = await sha256Hex(new TextEncoder().encode(norm).buffer);
@@ -9093,9 +9347,14 @@ Quotation Requirements:
         showToast(`Saved "${fileName}" into your private folder & attached.`);
       }
 
-      if (newlyAttachedCount > 0 && !isReadOnlyView && !aiGenerating) {
-        openAiDrawer();
-        runAutoExtractTicketsFromAttachments();
+      if (newlyAttachedCount > 0 && !isReadOnlyView) {
+        if (!aiGenerating) {
+          openAiDrawer();
+          runAutoExtractTicketsFromAttachments();
+        } else {
+          pendingAutoExtractAfterTurn = true;
+          showToast('Saved & queued — will auto-scan as soon as Gemini finishes current reply.', 4200);
+        }
       }
     }
 
@@ -9122,15 +9381,15 @@ Quotation Requirements:
     function runAutoExtractTicketsFromAttachments() {
       if (isReadOnlyView) {
         showAiDocError(`Cannot update ${activeViewOwnerName}'s plan. Switch back to "My Plan" first.`);
-        return;
+        return Promise.resolve();
       }
-      if (!pendingAiAttachments.length || aiGenerating) return;
+      if (!pendingAiAttachments.length || aiGenerating) return Promise.resolve();
       if (aiConfig.useWebSearch) {
         aiConfig.useWebSearch = false;
         saveAiConfig();
         renderAiSettingsInputs();
       }
-      handleAiChatSubmit(null, SMART_DOC_EXTRACT_PROMPT);
+      return handleAiChatSubmit(null, SMART_DOC_EXTRACT_PROMPT);
     }
 
     function removePendingAiAttachment(idx) {
@@ -9413,15 +9672,15 @@ Quotation Requirements:
         showToast('No scannable documents found in this folder yet.');
         return;
       }
-      const batch = pool.slice(0, 10);
-      if (pool.length > 10) {
-        showToast(`Scanning the 10 most recent documents (${pool.length} total in folder)...`);
+      const selectedDocs = pool.slice(0, 16);
+      if (pool.length > 16) {
+        showToast(`Scanning the 16 most recent documents (${pool.length} total in folder)...`);
       } else {
-        showToast(`Loading ${batch.length} document(s) for Gemini scan...`);
+        showToast(`Loading ${selectedDocs.length} document(s) for Gemini scan...`);
       }
 
       const loaded = [];
-      for (const doc of batch) {
+      for (const doc of selectedDocs) {
         try {
           loaded.push(await buildAiAttachmentFromDoc(doc));
         } catch (err) {}
@@ -9430,11 +9689,39 @@ Quotation Requirements:
         showAiDocError('Could not load document contents from storage. Try re-uploading or click Open ↗ first.');
         return;
       }
-      pendingAiAttachments = loaded;
-      renderAiAttachTray();
+
+      // Partition into safe payload batches (<= 3.2 MB estimated payload and <= 4 binary files per request)
+      const MAX_BATCH_BYTES = 3200000;
+      const MAX_BINARY_PER_BATCH = 4;
+      const batches = [];
+      let curBatch = [];
+      let curBytes = 0;
+      let curBinCount = 0;
+      for (const att of loaded) {
+        const isBin = !!(att.base64Data && !att.textContent);
+        const estBytes = (att.base64Data ? att.base64Data.length : 0) + (att.textContent ? Math.min(att.textContent.length, 24000) : 0);
+        if (curBatch.length > 0 && ((curBytes + estBytes > MAX_BATCH_BYTES) || (isBin && curBinCount >= MAX_BINARY_PER_BATCH))) {
+          batches.push(curBatch);
+          curBatch = [];
+          curBytes = 0;
+          curBinCount = 0;
+        }
+        curBatch.push(att);
+        curBytes += estBytes;
+        if (isBin) curBinCount++;
+      }
+      if (curBatch.length) batches.push(curBatch);
+
       closeVaultModal();
       openAiDrawer();
-      runAutoExtractTicketsFromAttachments();
+      for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+        if (batches.length > 1) {
+          showToast(`Scanning batch ${bIdx + 1} of ${batches.length} (${batches[bIdx].length} file(s))...`, 3500);
+        }
+        pendingAiAttachments = batches[bIdx];
+        renderAiAttachTray();
+        await runAutoExtractTicketsFromAttachments();
+      }
     }
 
     async function downloadDocumentById(docId) {
@@ -9792,6 +10079,7 @@ Quotation Requirements:
           properties: {
             rowId: { type: 'STRING', description: 'Row ID such as r-0, r-4a, r-4b, r-4c' },
             date: { type: 'STRING', description: 'Date YYYY-MM-DD (used to update date or match row if rowId omitted)' },
+            leg: { type: 'STRING', description: 'Optional updated day title / confirmed lodge & confirmation note' },
             accomm: { type: 'NUMBER', description: 'Accommodation cost in USD' },
             transit: { type: 'NUMBER', description: 'Transit, park fee, and activities cost in USD' },
             bookingStatus: { type: 'STRING', enum: ['Planned', 'Reserved', 'Paid'] },
@@ -9964,6 +10252,93 @@ Quotation Requirements:
             }
           }
         }
+      },
+      {
+        name: 'list_uploaded_documents',
+        description: 'List uploaded travel documents from Your Documents or Everyone\'s Documents (file name, docId, owner, type, size, summary excerpt, confirmation fingerprint). Read-only.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            scope: { type: 'STRING', enum: ['all', 'mine'], description: 'Search all shared group documents or only your own folder (default: all)' },
+            query: { type: 'STRING', description: 'Optional filename, traveler, airline, hotel, or operator keyword filter' }
+          }
+        }
+      },
+      {
+        name: 'inspect_uploaded_document',
+        description: 'Read and extract full contents of any uploaded document in the vault (PDF, image/screenshot, .eml, .txt, .html, .docx, .xlsx, .csv, .rtf) by docId or fileNameQuery so you can correlate it against the webpage. Read-only.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            docId: { type: 'STRING', description: 'Exact document ID from the vault index or list_uploaded_documents' },
+            fileNameQuery: { type: 'STRING', description: 'Filename or partial keyword if docId is unknown' },
+            question: { type: 'STRING', description: 'Optional focus prompt for reading PDFs/images (e.g. extract dates, MRZ, rates, or contract clauses)' }
+          }
+        }
+      },
+      {
+        name: 'update_vehicle_operator',
+        description: 'Update (or add) a 4x4 overland operator row in Tab 03 Vehicle & 4x4 (status, dailyRate, notes, domain, active selection, and syncOperatorRate toggle).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            operatorId: { type: 'STRING', description: 'Existing operator ID such as op-roadtrip, op-gladiola, op-kaskazini, op-4x4safaris' },
+            operatorName: { type: 'STRING', description: 'Operator name (used to match existing operator or create one if addIfMissing=true)' },
+            status: { type: 'STRING', enum: ['Quote Sent', 'Pending / Reserve', 'Negotiating', 'Booked & Confirmed', 'Backup / Standby'] },
+            dailyRate: { type: 'NUMBER', description: 'Confirmed or quoted daily USD rate for the 4x4 & guide' },
+            notes: { type: 'STRING', description: 'Updated fleet/contract/confirmation highlights or quote ref' },
+            domain: { type: 'STRING', description: 'Operator website URL or domain' },
+            selectAsActive: { type: 'BOOLEAN', description: 'If true, selects this operator as the active Tab 03 vehicle radio option' },
+            syncOperatorRate: { type: 'BOOLEAN', description: 'Optional: toggle including selected 4x4 rate inside budget cap' },
+            addIfMissing: { type: 'BOOLEAN', description: 'If true and no matching operator exists, add as a new operator row' }
+          }
+        }
+      },
+      {
+        name: 'toggle_vehicle_check',
+        description: 'Check or uncheck one or more 4x4 Contract & Rig Checklist items (vc-1..vc-12) in Tab 03.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            queryOrId: { type: 'STRING', description: 'Single vehicle checklist ID (e.g. vc-7) or keyword (e.g. replacement, Natron, CDW)' },
+            checked: { type: 'BOOLEAN', description: 'Whether the clause/check is verified' },
+            checks: {
+              type: 'ARRAY',
+              description: 'Optional batch array of { queryOrId, checked } to update multiple rig checks at once',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  queryOrId: { type: 'STRING' },
+                  checked: { type: 'BOOLEAN' }
+                },
+                required: ['queryOrId', 'checked']
+              }
+            }
+          }
+        }
+      },
+      {
+        name: 'update_route_leg',
+        description: 'Update accommodation notes, activity notes, road notes, or add a confirmed lodge link on a Route & Map leg (Tab 01).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            legIndex: { type: 'INTEGER', description: 'Route leg number 0..8' },
+            legId: { type: 'STRING', description: 'Optional leg ID such as leg-2' },
+            accomm: { type: 'STRING', description: 'Updated accommodation description/confirmation note for this leg' },
+            activity: { type: 'STRING', description: 'Updated activity highlight note' },
+            road: { type: 'STRING', description: 'Updated road condition note' },
+            addAccommLink: {
+              type: 'OBJECT',
+              description: 'Optional confirmed lodge/camp link to add or update on this leg',
+              properties: {
+                name: { type: 'STRING', description: 'Lodge/camp name (e.g. Simba Farm Lodge — Confirmed)' },
+                url: { type: 'STRING', description: 'Booking or lodge website URL' }
+              },
+              required: ['name']
+            }
+          }
+        }
       }
     ];
 
@@ -9972,7 +10347,10 @@ Quotation Requirements:
       'update_itinerary_row',
       'update_passenger',
       'toggle_checklist_item',
-      'apply_ticket_itinerary'
+      'apply_ticket_itinerary',
+      'update_vehicle_operator',
+      'toggle_vehicle_check',
+      'update_route_leg'
     ]);
 
     function classifyConflictCategory(typeStr) {
@@ -10173,7 +10551,7 @@ Quotation Requirements:
           if (matches.length === 1) row = matches[0];
         }
         if (!row) return { error: `Row not found (rowId=${a.rowId || ''}, date=${a.date || ''}).` };
-        const fields = ['accomm', 'transit', 'bookingStatus', 'start', 'end', 'drive', 'fromLocation', 'toLocation', 'overnightStay'];
+        const fields = ['leg', 'accomm', 'transit', 'bookingStatus', 'start', 'end', 'drive', 'fromLocation', 'toLocation', 'overnightStay'];
         if (a.rowId && a.date) row.date = a.date;
         fields.forEach(k => {
           if (a[k] !== undefined && a[k] !== null) row[k] = a[k];
@@ -10418,7 +10796,7 @@ Quotation Requirements:
             const ticketConfirmed = tr.ticket === undefined ? true : !!tr.ticket;
             const norm = rawName.toLowerCase();
 
-            let match = s.passengers.find(p => String(p.name || '').trim().toLowerCase() === norm);
+            let match = findPassengerMatch(s.passengers, rawName);
             if (match) {
               match.ticket = ticketConfirmed;
               if (tr.type) match.type = pType;
@@ -10462,6 +10840,242 @@ Quotation Requirements:
           conflictCountAfterUpdate: res.conflicts.length,
           conflictsSummary: res.conflicts.slice(0, 6).map(c => `${c.type}: ${c.detail}`)
         };
+      }
+
+      if (name === 'list_uploaded_documents') {
+        const scope = a.scope === 'mine' ? 'mine' : 'all';
+        const q = String(a.query || '').trim().toLowerCase();
+        const pool = scope === 'mine'
+          ? (userDocuments || [])
+          : ((groupDocuments && groupDocuments.length) ? groupDocuments : (userDocuments || []));
+        const filtered = q
+          ? pool.filter(d => {
+              const ownerInfo = getOwnerDisplayAndTheme(d);
+              return [d.file_name, d.summary_excerpt, d.info_fingerprint, d.email, ownerInfo && ownerInfo.name]
+                .some(v => String(v || '').toLowerCase().includes(q));
+            })
+          : pool;
+        return {
+          scope,
+          totalCount: filtered.length,
+          documents: filtered.slice(0, 40).map(d => {
+            const ownerInfo = getOwnerDisplayAndTheme(d);
+            return {
+              docId: String(d.id),
+              fileName: d.file_name,
+              owner: ownerInfo ? ownerInfo.name : (d.email || 'Traveler'),
+              type: getDocumentTypeLabel(d),
+              sizeKb: Math.max(1, Math.round((d.file_size || 0) / 1024)),
+              uploadedAt: d.created_at || null,
+              summaryExcerpt: d.summary_excerpt || '',
+              infoFingerprint: d.info_fingerprint || null,
+              hasExtractedCache: !!docExtractedTextCache[String(d.id)]
+            };
+          })
+        };
+      }
+
+      if (name === 'inspect_uploaded_document') {
+        const pool = (groupDocuments && groupDocuments.length) ? groupDocuments : (userDocuments || []);
+        let doc = a.docId ? findDocumentById(a.docId) : null;
+        if (!doc && a.fileNameQuery) {
+          const fq = String(a.fileNameQuery).trim().toLowerCase();
+          doc = pool.find(d => String(d.file_name || '').toLowerCase() === fq)
+            || pool.find(d => String(d.file_name || '').toLowerCase().includes(fq))
+            || pool.find(d => String(d.summary_excerpt || '').toLowerCase().includes(fq));
+        }
+        if (!doc) {
+          return { error: `Document not found (docId=${a.docId || ''}, query=${a.fileNameQuery || ''}). Call list_uploaded_documents first.` };
+        }
+        const docIdStr = String(doc.id);
+        const ownerInfo = getOwnerDisplayAndTheme(doc);
+        const ownerName = ownerInfo ? ownerInfo.name : (doc.email || 'Traveler');
+        const cacheKey = docIdStr + (a.question ? '::' + String(a.question).trim().toLowerCase() : '');
+
+        if (docExtractedTextCache[cacheKey]) {
+          return {
+            status: 'inspected_cached',
+            docId: docIdStr,
+            fileName: doc.file_name,
+            owner: ownerName,
+            type: getDocumentTypeLabel(doc),
+            extractedContent: docExtractedTextCache[cacheKey]
+          };
+        }
+
+        let att;
+        try {
+          att = await buildAiAttachmentFromDoc(doc);
+        } catch (err) {
+          return { error: `Could not read stored file "${doc.file_name}": ${(err && err.message) || err}` };
+        }
+
+        if (att.textContent) {
+          const textSlice = att.textContent.slice(0, 24000);
+          docExtractedTextCache[docIdStr] = textSlice;
+          docExtractedTextCache[cacheKey] = textSlice;
+          return {
+            status: 'inspected',
+            docId: docIdStr,
+            fileName: doc.file_name,
+            owner: ownerName,
+            mimeType: att.mimeType,
+            extractedContent: textSlice
+          };
+        }
+
+        if (att.base64Data) {
+          if (docExtractedTextCache[docIdStr] && !a.question) {
+            return {
+              status: 'inspected_cached',
+              docId: docIdStr,
+              fileName: doc.file_name,
+              owner: ownerName,
+              mimeType: att.mimeType,
+              extractedContent: docExtractedTextCache[docIdStr]
+            };
+          }
+          const focusQ = a.question ? ` Focus specifically on: ${String(a.question)}.` : '';
+          const extractPrompt = `Carefully inspect this document "${doc.file_name}" and transcribe ALL visible text, full traveler names, passport numbers/MRZ bottom lines, dates (normalized to YYYY-MM-DD alongside exact printed strings), booking confirmation numbers, flight numbers/airports/times, hotel/4x4 operator names, itemized prices/totals, insurance policy details, and vaccine dates verbatim.${focusQ}`;
+          const subRes = await invokeGeminiTurn(
+            'You are a high-precision OCR and travel document extractor. Transcribe all visible document details accurately and completely without guessing.',
+            [{
+              role: 'user',
+              parts: [
+                { text: extractPrompt },
+                { inlineData: { mimeType: att.mimeType || 'application/octet-stream', data: att.base64Data } }
+              ]
+            }],
+            [],
+            aiAbortController ? aiAbortController.signal : undefined
+          );
+          const extracted = String((subRes && subRes.text) || '').trim();
+          docExtractedTextCache[cacheKey] = extracted;
+          if (!docExtractedTextCache[docIdStr]) docExtractedTextCache[docIdStr] = extracted;
+          return {
+            status: 'inspected',
+            docId: docIdStr,
+            fileName: doc.file_name,
+            owner: ownerName,
+            mimeType: att.mimeType,
+            extractedContent: extracted
+          };
+        }
+
+        return { error: `Document "${doc.file_name}" had no readable text or binary content.` };
+      }
+
+      if (name === 'update_vehicle_operator') {
+        if (!Array.isArray(appState.operators)) appState.operators = [];
+        const qId = String(a.operatorId || '').trim().toLowerCase();
+        const qName = String(a.operatorName || '').trim().toLowerCase();
+        let op = qId ? appState.operators.find(o => String(o.id || '').toLowerCase() === qId) : null;
+        if (!op && qName) {
+          op = appState.operators.find(o => String(o.name || '').toLowerCase() === qName)
+            || appState.operators.find(o => String(o.name || '').toLowerCase().includes(qName) || qName.includes(String(o.name || '').toLowerCase()));
+        }
+        let added = false;
+        if (!op) {
+          if (a.addIfMissing && a.operatorName) {
+            op = {
+              id: 'op-' + Date.now(),
+              name: String(a.operatorName).trim(),
+              notes: '',
+              domain: '',
+              status: 'Quote Sent',
+              dailyRate: 0
+            };
+            appState.operators.push(op);
+            added = true;
+          } else {
+            return { error: `4x4 operator not found (operatorId=${a.operatorId || ''}, operatorName=${a.operatorName || ''}). Pass addIfMissing=true to add a new operator.` };
+          }
+        }
+        const updatedFields = [];
+        if (a.operatorName && added === false && a.operatorName !== op.name && a.operatorId) {
+          op.name = String(a.operatorName).trim();
+          updatedFields.push('name');
+        }
+        if (a.status) { op.status = a.status; updatedFields.push('status'); }
+        if (a.dailyRate !== undefined && a.dailyRate !== null && !isNaN(Number(a.dailyRate))) {
+          op.dailyRate = Math.max(0, Number(a.dailyRate));
+          updatedFields.push('dailyRate');
+        }
+        if (a.notes !== undefined && a.notes !== null) { op.notes = String(a.notes).trim(); updatedFields.push('notes'); }
+        if (a.domain !== undefined && a.domain !== null) { op.domain = String(a.domain).trim(); updatedFields.push('domain'); }
+        if (a.selectAsActive) { s.selectedOperatorId = op.id; updatedFields.push('selectedOperatorId'); }
+        if (a.syncOperatorRate !== undefined && a.syncOperatorRate !== null) {
+          s.syncOperatorRate = !!a.syncOperatorRate;
+          updatedFields.push('syncOperatorRate');
+        }
+        await savePersistedState(true);
+        renderAll();
+        return {
+          status: added ? 'added_and_synced' : 'updated_and_synced',
+          operator: op,
+          isSelectedActive: s.selectedOperatorId === op.id,
+          syncOperatorRate: !!s.syncOperatorRate,
+          updatedFields
+        };
+      }
+
+      if (name === 'toggle_vehicle_check') {
+        if (!appState.vehicleChecks || typeof appState.vehicleChecks !== 'object') appState.vehicleChecks = {};
+        const reqs = Array.isArray(a.checks) && a.checks.length
+          ? a.checks
+          : (a.queryOrId ? [{ queryOrId: a.queryOrId, checked: a.checked !== undefined ? !!a.checked : true }] : []);
+        if (!reqs.length) return { error: 'Provide queryOrId or checks array.' };
+        const matched = [];
+        const notFound = [];
+        for (const req of reqs) {
+          const q = String(req && req.queryOrId ? req.queryOrId : '').trim().toLowerCase();
+          const list = appState.vehicleChecklist || [];
+          const item = list.find(v => String(v.id || '').toLowerCase() === q)
+            || list.find(v => String(v.title || '').toLowerCase().includes(q))
+            || list.find(v => String(v.desc || '').toLowerCase().includes(q));
+          if (!item) {
+            notFound.push(req && req.queryOrId);
+          } else {
+            appState.vehicleChecks[item.id] = !!req.checked;
+            matched.push({ id: item.id, title: item.title, checked: !!req.checked });
+          }
+        }
+        if (!matched.length) return { error: `No matching vehicle checklist items found (${notFound.join(', ')}).` };
+        await savePersistedState(true);
+        renderAll();
+        return { status: 'updated_and_synced', updated: matched, notFound };
+      }
+
+      if (name === 'update_route_leg') {
+        const legs = Array.isArray(appState.routeLegs) ? appState.routeLegs : [];
+        let leg = null;
+        if (a.legId) {
+          const lid = String(a.legId).trim().toLowerCase();
+          leg = legs.find(l => String(l.id || '').toLowerCase() === lid);
+        }
+        if (!leg && a.legIndex !== undefined && a.legIndex !== null) {
+          leg = legs.find(l => Number(l.legNum) === Number(a.legIndex)) || legs[Number(a.legIndex)] || null;
+        }
+        if (!leg) return { error: `Route leg not found (legIndex=${a.legIndex}, legId=${a.legId || ''}).` };
+        const updatedFields = [];
+        if (a.accomm !== undefined && a.accomm !== null) { leg.accomm = String(a.accomm).trim(); updatedFields.push('accomm'); }
+        if (a.activity !== undefined && a.activity !== null) { leg.activity = String(a.activity).trim(); updatedFields.push('activity'); }
+        if (a.road !== undefined && a.road !== null) { leg.road = String(a.road).trim(); updatedFields.push('road'); }
+        if (a.addAccommLink && a.addAccommLink.name) {
+          if (!Array.isArray(leg.accommLinks)) leg.accommLinks = [];
+          const linkName = String(a.addAccommLink.name).trim();
+          const linkUrl = String(a.addAccommLink.url || '').trim();
+          const existing = leg.accommLinks.find(x => String(x.name || '').toLowerCase() === linkName.toLowerCase());
+          if (existing) {
+            if (linkUrl) existing.url = linkUrl;
+          } else {
+            leg.accommLinks.unshift({ name: linkName, url: linkUrl || ('https://www.google.com/travel/hotels?q=' + encodeURIComponent(linkName + ' Tanzania')) });
+          }
+          updatedFields.push('accommLinks');
+        }
+        await savePersistedState(true);
+        renderAll();
+        return { status: 'updated_and_synced', legNum: leg.legNum, id: leg.id, updatedFields, accomm: leg.accomm, accommLinks: leg.accommLinks };
       }
 
       if (name === 'navigate_portal_view') {
@@ -10658,12 +11272,32 @@ Quotation Requirements:
 
     function buildAiSystemPrompt() {
       const s = appState.settings;
-      const rowIndex = appState.rows.map(r => `- ${r.id}: ${r.date} (${r.start}-${r.end}) | ${r.leg} | ${r.fromLocation} -> ${r.toLocation} | ${r.bookingStatus}`).join('\n');
+      const rowIndex = (appState.rows || []).map(r => `- ${r.id}: ${r.date} (${r.start}-${r.end}) | ${r.leg} | ${r.fromLocation} -> ${r.toLocation} | ${r.bookingStatus} | Accom $${r.accomm || 0} Transit $${r.transit || 0}`).join('\n');
       const paxRosterLines = (s.passengers || []).map(p =>
-        `- ${p.id}: ${p.name} (${p.type || 'Adult'}) | ticket=${!!p.ticket} | passport=${!!p.passport} (exp: ${p.passportExpiry || 'unset'}) | visa=${!!p.visa} (exp: ${p.visaExpiry || 'unset'})`
+        `- ${p.id}: ${p.name} (${p.type || 'Adult'}) | ticket=${!!p.ticket} | passport=${!!p.passport} (exp: ${p.passportExpiry || 'unset'}) | visa=${!!p.visa} (exp: ${p.visaExpiry || 'unset'}) | vaccines=${!!p.vaccines} | insurance=${!!p.insurance}`
+      ).join('\n');
+      const legLines = (appState.routeLegs || []).map(l =>
+        `- ${l.id} (Leg ${l.legNum}): ${l.dateRange || ''} | ${l.dest} | Accom: ${l.accomm || 'TBD'}`
+      ).join('\n');
+      const opLines = (appState.operators || []).map(o =>
+        `- ${o.id}: ${o.name} | ${o.status} | $${o.dailyRate || 0}/day${s.selectedOperatorId === o.id ? ' [SELECTED]' : ''}`
+      ).join('\n');
+      const rigLines = (appState.vehicleChecklist || []).map(v =>
+        `- ${v.id}: [${(appState.vehicleChecks && appState.vehicleChecks[v.id]) ? 'VERIFIED' : 'UNVERIFIED'}] ${v.title}`
       ).join('\n');
       const skipLines = (appState.skipKeep || []).map(sk => `- ${sk.title}: SKIP ${sk.skip} KEEP ${sk.keep}`).join('\n');
-      const chkIndex = (appState.masterChecklist || []).slice(0, 19).map(c => `${c.id}: ${c.title}`).join('; ');
+      const chkIndex = (appState.masterChecklist || []).map(c => `${c.id}: [${c.done ? 'DONE' : 'TODO'}] ${c.title}`).join('; ');
+
+      const docPool = (typeof groupDocuments !== 'undefined' && Array.isArray(groupDocuments) && groupDocuments.length)
+        ? groupDocuments
+        : ((typeof userDocuments !== 'undefined' && Array.isArray(userDocuments)) ? userDocuments : []);
+      const docVaultLines = docPool.slice(0, 30).map(d => {
+        const ownerInfo = (typeof getOwnerDisplayAndTheme === 'function') ? getOwnerDisplayAndTheme(d) : null;
+        const ownerName = ownerInfo ? ownerInfo.name : (d.email || 'Traveler');
+        const typeLbl = (typeof getDocumentTypeLabel === 'function') ? getDocumentTypeLabel(d) : (d.mime_type || 'DOC');
+        const refTag = d.info_fingerprint ? ` | refs: ${d.info_fingerprint}` : '';
+        return `- ${d.id}: "${d.file_name}" [${typeLbl}] (Owner: ${ownerName}${refTag})`;
+      }).join('\n') || '- (No documents uploaded in vault yet)';
 
       const viewNote = isReadOnlyView
         ? `CURRENT VIEW: Read-Only Spectator Mode viewing "${activeViewOwnerName}". You MUST NOT call any mutation tools; if the user asks to edit, tell them to switch back to My Plan first.`
@@ -10680,21 +11314,38 @@ ${viewNote}
 ${adminRoleNote}
 ${voiceNote}
 ALWAYS call the provided tools to read live numbers, conflicts, group comparisons, or to update trip state. NEVER guess numbers or pretend to make an edit without calling the tool.
+VAULT DOCUMENT ACCESS: You have FULL access to inspect any uploaded file in the vault during conversation by calling \`list_uploaded_documents\` and \`inspect_uploaded_document\` (by \`docId\` or \`fileNameQuery\`). Whenever the user mentions an uploaded file, asks to cross-check uploaded files against the webpage, or asks about quotes/confirmations/visas/passports stored earlier, call \`inspect_uploaded_document\` FIRST — never claim you cannot see previously uploaded files!
 IN-PAGE NAVIGATION: Whenever the user says "show me that data in the webpage", "show me", "open that", "take me there", "where is that", or asks to inspect a specific tab, section, night audit, budget breakdown, map leg, itinerary row, 4x4 operator, checklist item, or documents folder, ALWAYS call navigate_portal_view to switch the page directly to that view and highlight it visually on screen!
-PASSPORT & VISA EXTRACTION: Whenever the user attaches passport images/PDFs or eVisas in Admin/Edit Mode, ALWAYS read EVERY attached passport/visa carefully, extract the holder's full name and exact Date of Expiry (YYYY-MM-DD, cross-checking MRZ lines at the bottom of the passport page), match against the Passengers Roster below (by exact id like pax-1 or full name), and IMMEDIATELY call update_passenger for ALL visible holders in parallel (setting passport=true & passportExpiry=YYYY-MM-DD for passports, or visa=true & visaExpiry=YYYY-MM-DD for visas).
-TICKET / CONFIRMATION EXTRACTION: When the user uploads or pastes flight tickets, e-tickets, screenshots, or confirmation emails in Edit Mode, ALWAYS extract ALL visible traveler names, origin/destination IATA airport codes, outboundDepart, jroArrival, jroDeparture, returnArrive (all as YYYY-MM-DDTHH:MM), outboundFlightMeta, returnFlightMeta, and total fare, then call apply_ticket_itinerary. Calling apply_ticket_itinerary automatically cascades tripStart, tripEnd, 4x4 airport buffers, route leg date ranges, itinerary row dates, and the traveler roster.
-If the user asks for an impossible or destructive out-of-scope action (such as deleting the entire itinerary or booking real external flights), refuse clearly and do NOT call mutation tools.
+PASSPORT & VISA EXTRACTION: Whenever you inspect passport images/PDFs or eVisas in Admin/Edit Mode, ALWAYS read EVERY passport/visa carefully, extract the holder's full name and exact Date of Expiry (YYYY-MM-DD, cross-checking MRZ lines at the bottom of the passport page), match against the Passengers Roster below (by exact id like pax-1 or full name), and IMMEDIATELY call update_passenger for ALL visible holders in parallel (setting passport=true & passportExpiry=YYYY-MM-DD for passports, or visa=true & visaExpiry=YYYY-MM-DD for visas).
+TICKET / CONFIRMATION EXTRACTION: When processing flight tickets or confirmation emails in Edit Mode, extract ALL traveler names, origin/destination IATA airport codes, outboundDepart, jroArrival, jroDeparture, returnArrive (YYYY-MM-DDTHH:MM), outboundFlightMeta, returnFlightMeta, and total fare, then call apply_ticket_itinerary.
+4x4 QUOTES, LODGES, VACCINES, INSURANCE & PERMITS CORRELATION: When processing ANY other travel file:
+- 4x4 Quotes/Contracts: call \`update_vehicle_operator\` (status, dailyRate, notes, selectAsActive) and \`toggle_vehicle_check\` for verified rig/contract clauses (and \`toggle_checklist_item('mc-16', true)\` if booked).
+- Hotel/Lodge/Camp Confirmations: call \`update_itinerary_row\` (bookingStatus='Reserved'|'Paid', accomm cost, leg title) and \`update_route_leg\` (accomm note / addAccommLink).
+- Vaccines / Malaria Rx / Yellow Fever Cards: call \`update_passenger\` (vaccines=true) and \`toggle_checklist_item\` ('mc-7'/'mc-8').
+- Travel / AMREF Medevac Insurance Policies: call \`update_passenger\` (insurance=true) and \`toggle_checklist_item('mc-4', true)\`.
+- Park Permits / Receipts / Provisioning Lists: update matching row \`transit\` via \`update_itinerary_row\` or check off matching \`masterChecklist\` items via \`toggle_checklist_item\`.
+Always report any mismatches, conflicts, or Admin-locked fields clearly. If the user asks for an impossible or destructive out-of-scope action (such as deleting the entire itinerary or booking real external flights), refuse clearly and do NOT call mutation tools.
 
 Passengers Roster in viewed plan:
 ${paxRosterLines}
 
-Live Itinerary Row Index:
+Route Legs Summary (Tab 01):
+${legLines}
+
+4x4 Operators & Rig Checks (Tab 03):
+${opLines}
+${rigLines}
+
+Live Itinerary Row Index (Tab 04):
 ${rowIndex}
+
+Uploaded Documents Vault Index (${docPool.length} total):
+${docVaultLines}
 
 Skip-vs-Keep Activity Notes:
 ${skipLines}
 
-Checklist IDs: ${chkIndex}`;
+Checklist IDs (Tab 05): ${chkIndex}`;
     }
 
     function sendQuickAiPrompt(promptText) {
@@ -10810,6 +11461,7 @@ Checklist IDs: ${chkIndex}`;
       const userParts = [];
       atts.forEach(att => {
         if (att.base64Data) {
+          userParts.push({ text: `--- Attached File: ${att.name} (${att.mimeType || 'binary'}) ---` });
           userParts.push({ inlineData: { mimeType: att.mimeType || 'application/octet-stream', data: att.base64Data } });
         } else if (att.textContent) {
           userParts.push({ text: `--- Attached Document: ${att.name} ---\n${att.textContent.slice(0, 24000)}\n--- End of ${att.name} ---` });
@@ -10821,7 +11473,7 @@ Checklist IDs: ${chkIndex}`;
       pendingAiAttachments = [];
       renderAiAttachTray();
 
-      await runGeminiConversationTurn(userParts, rawText || `Uploaded ${attachmentNames.length} document(s)`, {
+      return await runGeminiConversationTurn(userParts, rawText || `Uploaded ${attachmentNames.length} document(s)`, {
         attachmentNames,
         historyCompactText: attachmentNames.length ? `${userText} [Attached: ${attachmentNames.join(', ')}]` : userText
       });
@@ -10935,6 +11587,12 @@ Checklist IDs: ${chkIndex}`;
         aiGenerating = false;
         aiAbortController = null;
         updateAiModeBadge();
+        if (pendingAutoExtractAfterTurn && pendingAiAttachments.length && !isReadOnlyView) {
+          pendingAutoExtractAfterTurn = false;
+          setTimeout(() => runAutoExtractTicketsFromAttachments(), 120);
+        } else {
+          pendingAutoExtractAfterTurn = false;
+        }
       }
     }
 
