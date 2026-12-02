@@ -1525,6 +1525,20 @@
       background: var(--surface-container-low);
       flex-wrap: wrap;
     }
+    .docs-dropzone {
+      border: 2px dashed var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      text-align: center;
+      background: var(--background);
+      cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out), background var(--dur-micro) var(--ease-out);
+      margin-bottom: var(--space-md);
+    }
+    .docs-dropzone:hover, .docs-dropzone.is-dragover {
+      border-color: var(--secondary);
+      background: var(--secondary-soft);
+    }
     .summary-audit-list {
       display: flex;
       flex-direction: column;
@@ -1822,6 +1836,18 @@
             <span class="tab-index">06</span>
             <i data-lucide="settings" aria-hidden="true"></i>
             <span>Settings &amp; Cloud Sync</span>
+          </button>
+          <button type="button" class="nav-tab" id="nav-tab-mydocs" role="tab" aria-selected="false" onclick="switchTab('mydocs')">
+            <span class="tab-index">07</span>
+            <i data-lucide="folder-lock" aria-hidden="true"></i>
+            <span>Your Documents</span>
+            <span id="nav-mydocs-count" class="dossier-meta" style="margin-left:auto;">0</span>
+          </button>
+          <button type="button" class="nav-tab" id="nav-tab-alldocs" role="tab" aria-selected="false" onclick="switchTab('alldocs')">
+            <span class="tab-index">08</span>
+            <i data-lucide="folders" aria-hidden="true"></i>
+            <span>Everyone's Documents</span>
+            <span id="nav-alldocs-count" class="dossier-meta" style="margin-left:auto;">0</span>
           </button>
         </nav>
       </div>
@@ -2606,6 +2632,66 @@
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 07: YOUR DOCUMENTS -->
+      <section id="panel-mydocs" class="tab-panel" aria-labelledby="nav-tab-mydocs">
+        <div class="card">
+          <div class="section-bar">
+            <div class="section-bar-left">
+              <span class="dossier-pill">Your Folder</span>
+              <h3 class="section-title">Your Documents</h3>
+              <span class="tag tag-slate" id="mydocs-folder-badge">My Private Folder</span>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-accent btn-sm ro-allow" onclick="triggerMyDocsUpload()">
+                <i data-lucide="upload" aria-hidden="true"></i>
+                <span>+ Upload Document</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm ro-allow" onclick="loadUserDocuments(true)">Refresh</button>
+            </div>
+          </div>
+
+          <p style="margin:0 0 12px; font-size:0.88rem; color:var(--on-surface-variant);">
+            Files uploaded here belong strictly to your personal folder. Only <strong>you</strong> can delete your own documents, and duplicate files or duplicate booking details are automatically blocked.
+          </p>
+
+          <div id="mydocs-error" class="ai-doc-error" style="margin:0 0 12px;" hidden role="alert">
+            <span id="mydocs-error-text"></span>
+            <button type="button" class="ro-allow" style="background:none;border:none;color:var(--error);font-weight:700;cursor:pointer;" onclick="hideAiDocError()" aria-label="Dismiss error">✕</button>
+          </div>
+
+          <div id="mydocs-dropzone" class="docs-dropzone ro-allow" onclick="triggerMyDocsUpload()">
+            <strong style="display:block; margin-bottom:4px;">Drop flight tickets, hotel confirmations, PDFs, or screenshots here (or click to browse)</strong>
+            <span style="font-size:0.82rem; color:var(--on-surface-variant);">Supports PDF, PNG/JPG/WebP, .eml, .txt, .csv (max 12 MB). Tip: click <strong>Ask Gemini</strong> below any uploaded ticket to auto-fill dates &amp; traveler names.</span>
+          </div>
+
+          <div id="mydocs-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 08: EVERYONE'S DOCUMENTS -->
+      <section id="panel-alldocs" class="tab-panel" aria-labelledby="nav-tab-alldocs">
+        <div class="card">
+          <div class="section-bar">
+            <div class="section-bar-left">
+              <span class="dossier-pill">Shared Library</span>
+              <h3 class="section-title">Everyone's Documents</h3>
+              <span class="tag tag-slate" id="alldocs-total-badge">0 Files</span>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-accent btn-sm ro-allow" onclick="triggerMyDocsUpload()">+ Upload to My Folder</button>
+              <button type="button" class="btn btn-secondary btn-sm ro-allow" onclick="loadUserDocuments(true)">Refresh Group Docs</button>
+            </div>
+          </div>
+
+          <p style="margin:0 0 12px; font-size:0.88rem; color:var(--on-surface-variant);">
+            View and download travel documents shared across all 5 group folders. <strong>Owner Protection:</strong> you can inspect everyone's files, but you can only delete documents that belong to you.
+          </p>
+
+          <div id="alldocs-filter-bar" class="preset-bar" style="margin-bottom:12px;"></div>
+          <div id="alldocs-list" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
       </section>
 
@@ -4188,7 +4274,7 @@
     // =========================================================================
     function switchTab(tabId) {
       appState.activeTab = tabId;
-      const tabs = ['route', 'flight', 'vehicle', 'engine', 'checklist', 'settings'];
+      const tabs = ['route', 'flight', 'vehicle', 'engine', 'checklist', 'settings', 'mydocs', 'alldocs'];
       const s = appState.settings;
       const metaMap = {
         route:     { title: `${s.tripTitle}: Route & Circuit Map`, sub: `${s.originAirport} ⇄ ${s.destAirport} · Click any leg for interactive terrain/satellite map` },
@@ -4196,7 +4282,9 @@
         vehicle:   { title: 'Vehicle, 4x4 Quotes & Inquiry Email', sub: `Extended Land Cruiser · ${getRentalDaysCount()} rental days · ${s.adults + s.kids} travelers + ${s.guides} guide` },
         engine:    { title: 'Schedule, Overnight & Budget Engine', sub: `Live conflict detection, night-by-night lodging audit & budget guardrails` },
         checklist: { title: 'Master Pre-Trip Readiness Checklist', sub: 'Tickets, Visas, Vaccines, Insect/Sun Protection, Lodging & 4x4 Provisioning' },
-        settings:  { title: 'Trip Settings & Cloud Sync', sub: 'Soft-code all constraints, backup JSON/CSV, or lock behind Supabase Auth' }
+        settings:  { title: 'Trip Settings & Cloud Sync', sub: 'Soft-code all constraints, backup JSON/CSV, or lock behind Supabase Auth' },
+        mydocs:    { title: 'Your Documents (Owner-Managed Folder)', sub: 'Upload flight tickets, confirmations & IDs to your own folder · Duplicates blocked · Only you can delete' },
+        alldocs:   { title: "Everyone's Documents (Group Library)", sub: 'Browse & download travel docs uploaded by all group members · Owner-only deletion enforced' }
       };
 
       for (const key of tabs) {
@@ -4214,6 +4302,9 @@
       if (hTitle && metaMap[tabId]) hTitle.textContent = metaMap[tabId].title;
       if (hSub && metaMap[tabId]) hSub.textContent = metaMap[tabId].sub;
       if (tabId === 'engine') renderBudgetChart();
+      if (tabId === 'mydocs' || tabId === 'alldocs') {
+        if (typeof renderDocumentsTabs === 'function') renderDocumentsTabs();
+      }
       savePersistedState(false);
     }
 
@@ -6136,7 +6227,7 @@ Quotation Requirements:
 
       const isAllowedTarget = (target) => {
         if (!target || !target.closest) return true;
-        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-side-pane, #ctx-menu, .sidebar, .top-header, #auth-gate, #summary-detail-modal, #vault-modal, #top-expenditure-strip')) return true;
+        if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-side-pane, #ctx-menu, .sidebar, .top-header, #auth-gate, #summary-detail-modal, #vault-modal, #top-expenditure-strip, #panel-mydocs, #panel-alldocs')) return true;
         if (target.closest('#admin-control-card')) return true;
         if (target.closest('.figure-card.is-clickable')) return true;
         // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
@@ -6417,6 +6508,8 @@ Quotation Requirements:
 
     // Private per-user document vault & pending attachments
     let userDocuments = [];
+    let groupDocuments = [];
+    let allDocsOwnerFilter = 'all';
     let pendingAiAttachments = [];
     const ALLOWED_THINKING_LEVELS = new Set(['', 'MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
 
@@ -7013,14 +7106,44 @@ Quotation Requirements:
       return AI_VAULT_STORAGE_PREFIX + email;
     }
 
+    function isMyDocument(doc) {
+      if (!doc) return false;
+      if (doc.localOnly) return true;
+      if (!currentUser) return false;
+      if (doc.user_id && doc.user_id === currentUser.id) return true;
+      if (!doc.user_id && doc.email && currentUser.email && doc.email.toLowerCase() === currentUser.email.toLowerCase()) return true;
+      return false;
+    }
+
+    function getOwnerDisplayAndTheme(doc) {
+      const uid = doc && doc.user_id ? doc.user_id : null;
+      const email = doc && doc.email ? String(doc.email).toLowerCase() : '';
+      const dir = Array.isArray(groupDirectory) ? groupDirectory : [];
+      let idx = -1;
+      if (uid) idx = dir.findIndex(u => u.user_id === uid);
+      if (idx < 0 && email) idx = dir.findIndex(u => String(u.email || '').toLowerCase() === email);
+      const name = (idx >= 0 && dir[idx].display_name)
+        ? dir[idx].display_name
+        : (isMyDocument(doc) ? ((currentProfile && currentProfile.display_name) || 'Me') : (email || 'Traveler'));
+      const theme = idx >= 0 ? USER_THEME_PALETTE[idx % USER_THEME_PALETTE.length] : USER_THEME_PALETTE[0];
+      return { name, theme };
+    }
+
     function updateVaultButtonBadge() {
       const btn = document.getElementById('ai-vault-btn');
       if (btn) btn.innerHTML = `<span>Vault (${userDocuments.length})</span>`;
       const fTag = document.getElementById('vault-modal-folder-tag');
-      if (fTag) {
-        const owner = (currentProfile && currentProfile.display_name) || (currentUser && currentUser.email) || 'Local Private';
-        fTag.textContent = `${owner}'s Private Folder`;
-      }
+      const owner = (currentProfile && currentProfile.display_name) || (currentUser && currentUser.email) || 'Local Private';
+      if (fTag) fTag.textContent = `${owner}'s Folder`;
+      const myBadge = document.getElementById('mydocs-folder-badge');
+      if (myBadge) myBadge.textContent = `${owner}'s Folder`;
+      const myCount = document.getElementById('nav-mydocs-count');
+      if (myCount) myCount.textContent = String(userDocuments.length);
+      const allDocsList = groupDocuments.length ? groupDocuments : userDocuments;
+      const allCount = document.getElementById('nav-alldocs-count');
+      if (allCount) allCount.textContent = String(allDocsList.length);
+      const allBadge = document.getElementById('alldocs-total-badge');
+      if (allBadge) allBadge.textContent = `${allDocsList.length} File${allDocsList.length === 1 ? '' : 's'}`;
     }
 
     function showAiDocError(msg) {
@@ -7036,6 +7159,12 @@ Quotation Requirements:
         modTxt.textContent = msg;
         modBox.hidden = false;
       }
+      const tabBox = document.getElementById('mydocs-error');
+      const tabTxt = document.getElementById('mydocs-error-text');
+      if (tabBox && tabTxt) {
+        tabTxt.textContent = msg;
+        tabBox.hidden = false;
+      }
       showToast(msg, 5200);
     }
 
@@ -7044,6 +7173,8 @@ Quotation Requirements:
       if (paneBox) paneBox.hidden = true;
       const modBox = document.getElementById('vault-modal-error');
       if (modBox) modBox.hidden = true;
+      const tabBox = document.getElementById('mydocs-error');
+      if (tabBox) tabBox.hidden = true;
     }
 
     async function sha256Hex(arrayBuffer) {
@@ -7080,6 +7211,8 @@ Quotation Requirements:
       try {
         const compact = userDocuments.map(d => ({
           id: d.id,
+          user_id: d.user_id || (currentUser ? currentUser.id : null),
+          email: d.email || (currentUser ? currentUser.email : ''),
           file_name: d.file_name,
           mime_type: d.mime_type,
           file_size: d.file_size,
@@ -7097,7 +7230,7 @@ Quotation Requirements:
       } catch (e) {}
     }
 
-    async function loadUserDocuments() {
+    async function loadUserDocuments(showFeedback = false) {
       let localList = [];
       try {
         const raw = localStorage.getItem(getVaultStorageKey());
@@ -7105,23 +7238,27 @@ Quotation Requirements:
         if (Array.isArray(parsed)) localList = parsed;
       } catch (e) {}
       userDocuments = localList;
+      groupDocuments = localList.slice();
 
       if (cloudConfig.enabled && supabaseClient && currentUser) {
         try {
           const { data, error } = await supabaseClient
             .from('user_documents')
-            .select('id, folder_name, storage_path, file_name, mime_type, file_size, content_sha256, normalized_text_sha256, info_fingerprint, summary_excerpt, created_at')
-            .eq('user_id', currentUser.id)
+            .select('id, user_id, email, folder_name, storage_path, file_name, mime_type, file_size, content_sha256, normalized_text_sha256, info_fingerprint, summary_excerpt, created_at')
             .order('created_at', { ascending: false });
           if (!error && Array.isArray(data)) {
             const localLocalOnly = localList.filter(d => d.localOnly);
-            userDocuments = data.concat(localLocalOnly);
+            const cloudMine = data.filter(d => isMyDocument(d));
+            userDocuments = cloudMine.concat(localLocalOnly);
+            groupDocuments = data.concat(localLocalOnly);
             saveLocalVaultCache();
           }
         } catch (e) {}
       }
       updateVaultButtonBadge();
+      renderDocumentsTabs();
       if (!document.getElementById('vault-modal')?.hidden) renderVaultModalList();
+      if (showFeedback) showToast('Refreshed documents from cloud folders.');
     }
 
     function readFileAsBase64(file) {
@@ -7159,16 +7296,37 @@ Quotation Requirements:
       return null;
     }
 
-    function triggerAiFileUpload() {
-      if (isReadOnlyView) {
-        showAiDocError(`Cannot upload documents while viewing ${activeViewOwnerName}'s plan. Switch back to "My Plan" first.`);
-        return;
-      }
+    function triggerMyDocsUpload() {
       const inp = document.getElementById('ai-file-input');
       if (inp) {
         inp.value = '';
         inp.click();
       }
+    }
+
+    function initMyDocsDropzone() {
+      if (initMyDocsDropzone._done) return;
+      initMyDocsDropzone._done = true;
+      const dz = document.getElementById('mydocs-dropzone');
+      if (!dz) return;
+      dz.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dz.classList.add('is-dragover');
+      });
+      dz.addEventListener('dragleave', (e) => {
+        if (!dz.contains(e.relatedTarget)) dz.classList.remove('is-dragover');
+      });
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('is-dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          processUploadedFiles(e.dataTransfer.files);
+        }
+      });
+    }
+
+    function triggerAiFileUpload() {
+      triggerMyDocsUpload();
     }
 
     function handleAiFileInputChange(inputEl) {
@@ -7221,10 +7379,6 @@ Quotation Requirements:
 
     async function processUploadedFiles(fileList) {
       hideAiDocError();
-      if (isReadOnlyView) {
-        showAiDocError(`Cannot upload documents while viewing ${activeViewOwnerName}'s plan. Switch back to "My Plan" first.`);
-        return;
-      }
 
       const files = Array.from(fileList || []);
       for (const file of files) {
@@ -7272,6 +7426,8 @@ Quotation Requirements:
 
         let savedRow = {
           id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          user_id: currentUser ? currentUser.id : null,
+          email: currentUser && currentUser.email ? currentUser.email.toLowerCase() : '',
           folder_name: ownerFolder,
           storage_path: storagePath,
           file_name: fileName,
@@ -7308,7 +7464,7 @@ Quotation Requirements:
                 info_fingerprint: infoFingerprint || null,
                 summary_excerpt: summaryExcerpt
               })
-              .select('id, folder_name, storage_path, file_name, mime_type, file_size, content_sha256, normalized_text_sha256, info_fingerprint, summary_excerpt, created_at')
+              .select('id, user_id, email, folder_name, storage_path, file_name, mime_type, file_size, content_sha256, normalized_text_sha256, info_fingerprint, summary_excerpt, created_at')
               .single();
 
             if (insRes.error) {
@@ -7322,13 +7478,15 @@ Quotation Requirements:
             savedRow = Object.assign({}, insRes.data, { localOnly: false });
           } catch (cloudErr) {
             // Fall back gracefully to per-user local vault until new SQL is run
-            showToast(`Saved "${fileName}" in local private cache (run Vault SQL in Supabase to sync across devices).`, 4600);
+            showToast(`Saved "${fileName}" in local cache (run Vault SQL in Supabase to sync across devices).`, 4600);
           }
         }
 
         userDocuments.unshift(savedRow);
+        groupDocuments.unshift(savedRow);
         saveLocalVaultCache();
         updateVaultButtonBadge();
+        renderDocumentsTabs();
 
         pendingAiAttachments.push({
           docId: savedRow.id,
@@ -7388,6 +7546,88 @@ Quotation Requirements:
       renderAiAttachTray();
     }
 
+    function findDocumentById(docId) {
+      const idStr = String(docId || '');
+      return groupDocuments.find(d => String(d.id) === idStr) || userDocuments.find(d => String(d.id) === idStr) || null;
+    }
+
+    function renderDocumentRowHtml(d, showOwnerBadge = false) {
+      const mine = isMyDocument(d);
+      const ownerInfo = getOwnerDisplayAndTheme(d);
+      const idAttr = escapeHtml(String(d.id));
+      const sizeKb = Math.max(1, Math.round((d.file_size || 0) / 1024));
+      const when = d.created_at ? new Date(d.created_at).toLocaleString() : 'Just now';
+      const ownerPill = showOwnerBadge
+        ? `<span class="tag" style="background:${ownerInfo.theme.barStart}; color:${ownerInfo.theme.accentDark}; border:1px solid ${ownerInfo.theme.ring}; margin-left:6px;">${ownerInfo.theme.emoji} ${escapeHtml(ownerInfo.name)}${mine ? ' (You)' : ''}</span>`
+        : '';
+      const deleteControl = mine
+        ? `<button type="button" class="btn btn-danger-ghost btn-sm ro-allow" data-doc-id="${idAttr}" onclick="deleteDocumentById(this.dataset.docId)">Delete</button>`
+        : `<span class="tag tag-slate" title="Only the owner (${escapeHtml(ownerInfo.name)}) can delete this document">Owner Only</span>`;
+
+      return `
+        <div class="vault-doc-row" style="${showOwnerBadge ? `border-left:4px solid ${ownerInfo.theme.accent};` : ''}">
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+              <strong>${escapeHtml(d.file_name)}</strong>${ownerPill}
+            </div>
+            <div style="font-size:0.78rem; color:var(--on-surface-variant);">
+              Folder: <code>${escapeHtml((d.folder_name || 'private').slice(0, 14))}...</code> · ${sizeKb} KB · ${escapeHtml(when)}
+            </div>
+            ${d.summary_excerpt ? `<div style="font-size:0.77rem; color:var(--on-surface-variant); margin-top:2px;">${escapeHtml(d.summary_excerpt)}</div>` : ''}
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="attachDocumentByIdToChat(this.dataset.docId)">Ask Gemini</button>
+            ${!d.localOnly ? `<button type="button" class="btn btn-secondary btn-sm ro-allow" data-doc-id="${idAttr}" onclick="downloadDocumentById(this.dataset.docId)">Download</button>` : ''}
+            ${deleteControl}
+          </div>
+        </div>
+      `;
+    }
+
+    function setAllDocsFilter(ownerKey) {
+      allDocsOwnerFilter = ownerKey || 'all';
+      renderDocumentsTabs();
+    }
+
+    function renderDocumentsTabs() {
+      const myListEl = document.getElementById('mydocs-list');
+      if (myListEl) {
+        if (!userDocuments.length) {
+          myListEl.innerHTML = `<div class="summary-audit-item"><div><strong>No documents in your folder yet</strong><div style="font-size:0.82rem;color:var(--on-surface-variant);">Click "+ Upload Document" or drop your tickets/confirmations above. Duplicates are automatically blocked.</div></div></div>`;
+        } else {
+          myListEl.innerHTML = userDocuments.map(d => renderDocumentRowHtml(d, false)).join('');
+        }
+      }
+
+      const allDocs = groupDocuments.length ? groupDocuments : userDocuments;
+      const filterBar = document.getElementById('alldocs-filter-bar');
+      if (filterBar) {
+        const dir = Array.isArray(groupDirectory) && groupDirectory.length ? groupDirectory : [];
+        const chips = [
+          `<button type="button" class="filter-chip ro-allow ${allDocsOwnerFilter === 'all' ? 'is-active' : ''}" onclick="setAllDocsFilter('all')">All Travelers (${allDocs.length})</button>`
+        ];
+        dir.forEach((u, idx) => {
+          const uTheme = USER_THEME_PALETTE[idx % USER_THEME_PALETTE.length];
+          const count = allDocs.filter(d => (d.user_id && d.user_id === u.user_id) || (d.email && u.email && d.email.toLowerCase() === u.email.toLowerCase())).length;
+          const uid = u.user_id || u.email;
+          chips.push(`<button type="button" class="filter-chip ro-allow ${allDocsOwnerFilter === uid ? 'is-active' : ''}" data-owner-key="${escapeHtml(uid)}" onclick="setAllDocsFilter(this.dataset.ownerKey)">${uTheme.emoji} ${escapeHtml(u.display_name)} (${count})</button>`);
+        });
+        filterBar.innerHTML = chips.join('');
+      }
+
+      const allListEl = document.getElementById('alldocs-list');
+      if (allListEl) {
+        const filtered = allDocsOwnerFilter === 'all'
+          ? allDocs
+          : allDocs.filter(d => (d.user_id && d.user_id === allDocsOwnerFilter) || (d.email && d.email.toLowerCase() === String(allDocsOwnerFilter).toLowerCase()));
+        if (!filtered.length) {
+          allListEl.innerHTML = `<div class="summary-audit-item"><div><strong>No documents shared in this view yet</strong><div style="font-size:0.82rem;color:var(--on-surface-variant);">Documents uploaded by any of the 5 travelers appear here automatically. Everyone can inspect them; only the owner can delete their own files.</div></div></div>`;
+        } else {
+          allListEl.innerHTML = filtered.map(d => renderDocumentRowHtml(d, true)).join('');
+        }
+      }
+    }
+
     function openVaultModal() {
       hideAiDocError();
       updateVaultButtonBadge();
@@ -7405,31 +7645,16 @@ Quotation Requirements:
       const listEl = document.getElementById('vault-modal-list');
       if (!listEl) return;
       if (!userDocuments.length) {
-        listEl.innerHTML = `<div class="summary-audit-item"><div><strong>No private documents uploaded yet</strong><div style="font-size:0.82rem;color:var(--on-surface-variant);">Upload or paste flight confirmation emails, PDFs, or screenshots using the 📎 paperclip or Ctrl+V inside Gemini Copilot.</div></div></div>`;
+        listEl.innerHTML = `<div class="summary-audit-item"><div><strong>No private documents uploaded yet</strong><div style="font-size:0.82rem;color:var(--on-surface-variant);">Upload or paste flight confirmation emails, PDFs, or screenshots using the 📎 paperclip, Ctrl+V, or the "Your Documents" tab.</div></div></div>`;
         return;
       }
-      listEl.innerHTML = userDocuments.map((d, idx) => `
-        <div class="vault-doc-row">
-          <div style="min-width:0; flex:1;">
-            <strong>${escapeHtml(d.file_name)}</strong>
-            <div style="font-size:0.78rem; color:var(--on-surface-variant);">
-              Folder: <code>${escapeHtml((d.folder_name || 'private').slice(0, 14))}...</code> · ${Math.max(1, Math.round((d.file_size || 0) / 1024))} KB · ${escapeHtml(d.created_at ? new Date(d.created_at).toLocaleString() : 'Just now')}
-            </div>
-            ${d.summary_excerpt ? `<div style="font-size:0.77rem; color:var(--on-surface-variant); margin-top:2px;">${escapeHtml(d.summary_excerpt)}</div>` : ''}
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="attachVaultDocToChat(${idx})">Ask Gemini</button>
-            ${!d.localOnly ? `<button type="button" class="btn btn-secondary btn-sm" onclick="downloadVaultDoc(${idx})">Download</button>` : ''}
-            <button type="button" class="btn btn-danger-ghost btn-sm" onclick="deleteVaultDoc(${idx})">Delete</button>
-          </div>
-        </div>
-      `).join('');
+      listEl.innerHTML = userDocuments.map(d => renderDocumentRowHtml(d, false)).join('');
     }
 
-    async function attachVaultDocToChat(idx) {
-      const doc = userDocuments[idx];
+    async function attachDocumentByIdToChat(docId) {
+      const doc = findDocumentById(docId);
       if (!doc) return;
-      if (pendingAiAttachments.some(a => a.docId === doc.id)) {
+      if (pendingAiAttachments.some(a => String(a.docId) === String(doc.id))) {
         closeVaultModal();
         openAiDrawer();
         return;
@@ -7446,7 +7671,7 @@ Quotation Requirements:
             base64Data = await readFileAsBase64(blob);
           }
         } catch (err) {
-          showToast('Could not download file from private folder: ' + (err.message || err));
+          showToast('Could not download file from document folder: ' + (err.message || err));
           return;
         }
       }
@@ -7466,8 +7691,8 @@ Quotation Requirements:
       showToast(`Attached "${doc.file_name}" to Gemini Copilot.`);
     }
 
-    async function downloadVaultDoc(idx) {
-      const doc = userDocuments[idx];
+    async function downloadDocumentById(docId) {
+      const doc = findDocumentById(docId);
       if (!doc || !supabaseClient || !currentUser || doc.localOnly) return;
       try {
         const { data, error } = await supabaseClient.storage.from('traveler-documents').createSignedUrl(doc.storage_path, 60);
@@ -7478,21 +7703,48 @@ Quotation Requirements:
       }
     }
 
-    async function deleteVaultDoc(idx) {
-      const doc = userDocuments[idx];
+    async function deleteDocumentById(docId) {
+      const doc = findDocumentById(docId);
       if (!doc) return;
-      if (!confirm(`Delete "${doc.file_name}" from your private folder?`)) return;
+      if (!isMyDocument(doc)) {
+        const owner = getOwnerDisplayAndTheme(doc).name;
+        showToast(`Blocked: Only ${owner} can delete their own documents.`, 4500);
+        return;
+      }
+      if (!confirm(`Delete "${doc.file_name}" from your documents?`)) return;
       if (!doc.localOnly && cloudConfig.enabled && supabaseClient && currentUser) {
         try {
           await supabaseClient.storage.from('traveler-documents').remove([doc.storage_path]);
-          await supabaseClient.from('user_documents').delete().eq('id', doc.id).eq('user_id', currentUser.id);
-        } catch (e) {}
+          const { error } = await supabaseClient.from('user_documents').delete().eq('id', doc.id).eq('user_id', currentUser.id);
+          if (error) throw error;
+        } catch (err) {
+          showToast('Delete failed: ' + (err.message || err));
+          return;
+        }
       }
-      userDocuments.splice(idx, 1);
+      const idStr = String(doc.id);
+      userDocuments = userDocuments.filter(d => String(d.id) !== idStr);
+      groupDocuments = groupDocuments.filter(d => String(d.id) !== idStr);
       saveLocalVaultCache();
       updateVaultButtonBadge();
-      renderVaultModalList();
-      showToast(`Deleted "${doc.file_name}" from private folder.`);
+      renderDocumentsTabs();
+      if (!document.getElementById('vault-modal')?.hidden) renderVaultModalList();
+      showToast(`Deleted "${doc.file_name}".`);
+    }
+
+    function attachVaultDocToChat(idx) {
+      const doc = userDocuments[idx];
+      if (doc) attachDocumentByIdToChat(doc.id);
+    }
+
+    function downloadVaultDoc(idx) {
+      const doc = userDocuments[idx];
+      if (doc) downloadDocumentById(doc.id);
+    }
+
+    function deleteVaultDoc(idx) {
+      const doc = userDocuments[idx];
+      if (doc) deleteDocumentById(doc.id);
     }
 
     async function undoAiMutation(undoId, btnEl) {
@@ -8552,14 +8804,16 @@ Checklist IDs: ${chkIndex}`;
 
     function renderAll() {
       syncPartyCountsFromRoster();
-      renderPlanSwitcherUI();
       renderChromeAndHeader();
+      renderPlanSwitcherUI();
       renderRouteTab();
       renderFlightTab();
       renderVehicleTab();
       renderEngineTab();
       renderMasterChecklist();
       renderSettingsInputs();
+      updateVaultButtonBadge();
+      renderDocumentsTabs();
       updateNotYetDoneBadges();
       updateAiModeBadge();
       switchTab(appState.activeTab || 'route');
@@ -8575,6 +8829,7 @@ Checklist IDs: ${chkIndex}`;
       initSupabaseClient();
       initAiPaneResizer();
       initAiDragAndDrop();
+      initMyDocsDropzone();
       activeViewKey = getInitialTabViewKey();
 
       if (cloudConfig.enabled && cloudConfig.requireAuthGate) {
