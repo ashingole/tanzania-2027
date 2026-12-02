@@ -865,28 +865,34 @@
     /* Not Yet Done Pill & Accordion Modal */
     .nyd-pill {
       cursor: pointer;
-      background: var(--warning-bg);
-      color: var(--warning);
-      border: 1px solid var(--warning-border);
-      transition: filter var(--dur-micro) var(--ease-out);
+      background: #dc2626;
+      color: #ffffff;
+      border: 1px solid #991b1b;
+      box-shadow: 0 1px 3px rgba(185, 28, 28, 0.25);
+      transition: background var(--dur-micro) var(--ease-out), filter var(--dur-micro) var(--ease-out);
     }
-    .nyd-pill:hover { filter: brightness(0.96); }
+    .nyd-pill:hover { background: #b91c1c; }
     .nyd-pill.is-clear {
       background: var(--positive-bg);
       color: var(--positive);
       border-color: var(--positive-border);
+      box-shadow: none;
     }
+    .nyd-pill.is-clear:hover { background: #d6ede0; }
     .btn-warn-pill {
-      background: var(--warning-bg);
-      color: var(--warning);
-      border-color: var(--warning-border);
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #991b1b;
+      box-shadow: 0 1px 4px rgba(185, 28, 28, 0.28);
     }
-    .btn-warn-pill:hover { background: #fae7be; }
+    .btn-warn-pill:hover { background: #b91c1c; border-color: #7f1d1d; color: #ffffff; }
     .btn-warn-pill.is-clear {
       background: var(--positive-bg);
       color: var(--positive);
       border-color: var(--positive-border);
+      box-shadow: none;
     }
+    .btn-warn-pill.is-clear:hover { background: #d6ede0; border-color: var(--positive-border); color: var(--positive); }
     .nyd-group {
       border: var(--card-border);
       border-radius: var(--rounded-lg);
@@ -2493,7 +2499,7 @@
         <div>
           <span class="dossier-pill">Action Queue</span>
           <strong id="nyd-modal-title" style="font-family:var(--font-headline); font-size:1.25rem; margin-left:8px;">Not Yet Done</strong>
-          <span id="nyd-modal-count" class="tag tag-warn" style="margin-left:8px;">0 Remaining</span>
+          <span id="nyd-modal-count" class="tag tag-red" style="margin-left:8px;">0 Remaining</span>
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllNydGroups(true)">Expand All</button>
@@ -5441,7 +5447,7 @@ Quotation Requirements:
       const body = document.getElementById('nyd-modal-body');
       if (countBadge) {
         countBadge.textContent = `${data.totalCount} Remaining`;
-        countBadge.className = data.totalCount === 0 ? 'tag tag-green' : 'tag tag-warn';
+        countBadge.className = data.totalCount === 0 ? 'tag tag-green' : 'tag tag-red';
       }
       if (!data.groups.length) {
         body.innerHTML = `<div class="validation-banner is-green" style="margin:0;"><h3 class="banner-title">Everything Is Confirmed &amp; Checked Off!</h3><p style="margin:0;font-size:0.9rem;color:var(--on-surface);">All flights, night-by-night accommodations, passenger documents, 4x4 bookings, vaccines, and packing items are complete.</p></div>`;
@@ -5451,7 +5457,7 @@ Quotation Requirements:
         <details class="nyd-group" ${i < 2 ? 'open' : ''}>
           <summary>
             <span>${escapeHtml(g.title)}</span>
-            <span class="tag tag-warn">${g.items.length} Left</span>
+            <span class="tag tag-red">${g.items.length} Left</span>
           </summary>
           <div class="nyd-items">
             ${g.items.map(it => `
