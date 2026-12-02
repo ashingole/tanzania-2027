@@ -1631,28 +1631,32 @@
       border-radius: var(--rounded);
       box-shadow: var(--shadow-card);
     }
+    .main-workspace.is-themed-plan,
     .main-workspace.is-my-plan-view {
-      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 280px, var(--background) 620px);
-      border-top: 6px solid #ea580c;
-      box-shadow: inset 0 0 0 3px #fb923c;
+      background: linear-gradient(180deg, var(--plan-bg-start, #fff7ed) 0%, var(--plan-bg-mid, #ffedd5) 280px, var(--background) 620px);
+      border-top: 6px solid var(--plan-accent, #ea580c);
+      box-shadow: inset 0 0 0 3px var(--plan-ring, #fb923c);
     }
+    body.is-themed-plan .sidebar,
     body.is-my-plan-active .sidebar {
-      background: #fff7ed;
-      border-right: 2px solid #fb923c;
+      background: var(--plan-bg-start, #fff7ed);
+      border-right: 2px solid var(--plan-ring, #fb923c);
     }
+    .main-workspace.is-themed-plan .plan-switcher-bar,
     .main-workspace.is-my-plan-view .plan-switcher-bar {
-      background: linear-gradient(90deg, #ffedd5 0%, #fed7aa 100%);
-      border: 2px solid #f97316;
-      border-left: 6px solid #ea580c;
+      background: linear-gradient(90deg, var(--plan-bar-start, #ffedd5) 0%, var(--plan-bar-end, #fed7aa) 100%);
+      border: 2px solid var(--plan-accent, #f97316);
+      border-left: 6px solid var(--plan-accent-dark, #ea580c);
     }
+    .tag.is-plan-themed,
     .tag.is-my-plan {
-      background: #ea580c;
+      background: var(--plan-accent, #ea580c);
       color: #ffffff;
-      border: 1px solid #c2410c;
+      border: 1px solid var(--plan-accent-dark, #c2410c);
       font-weight: 700;
     }
     .main-workspace.is-readonly-view {
-      border-top: 6px solid #b42318;
+      border-top-style: dashed;
     }
     .spectator-banner {
       display: flex;
@@ -1662,9 +1666,9 @@
       gap: var(--space-sm);
       padding: var(--space-sm) var(--space-md);
       margin-bottom: var(--space-md);
-      background: var(--warning-bg);
-      border: 1px solid var(--warning-border);
-      color: var(--warning);
+      background: var(--plan-bar-start, var(--warning-bg));
+      border: 1.5px dashed var(--plan-accent, var(--warning-border));
+      color: var(--plan-accent-dark, var(--warning));
       border-radius: var(--rounded);
       font-size: 0.88rem;
       transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
@@ -3637,20 +3641,67 @@
       showToast('Your plan has been reset to the shared Baseline.');
     }
 
+    const USER_THEME_PALETTE = [
+      { name: 'Amber Orange', accent: '#ea580c', accentDark: '#c2410c', ring: '#fb923c', bgStart: '#fff7ed', bgMid: '#ffedd5', barStart: '#ffedd5', barEnd: '#fed7aa', emoji: '🟠' },
+      { name: 'Royal Violet', accent: '#7c3aed', accentDark: '#5b21b6', ring: '#a78bfa', bgStart: '#f5f3ff', bgMid: '#ede9fe', barStart: '#ede9fe', barEnd: '#ddd6fe', emoji: '🟣' },
+      { name: 'Emerald Green', accent: '#059669', accentDark: '#047857', ring: '#34d399', bgStart: '#ecfdf5', bgMid: '#d1fae5', barStart: '#d1fae5', barEnd: '#a7f3d0', emoji: '🟢' },
+      { name: 'Cobalt Blue', accent: '#2563eb', accentDark: '#1d4ed8', ring: '#60a5fa', bgStart: '#eff6ff', bgMid: '#dbeafe', barStart: '#dbeafe', barEnd: '#bfdbfe', emoji: '🔵' },
+      { name: 'Deep Teal', accent: '#0d9488', accentDark: '#0f766e', ring: '#2dd4bf', bgStart: '#f0fdfa', bgMid: '#ccfbf1', barStart: '#ccfbf1', barEnd: '#99f6e4', emoji: '🩵' },
+      { name: 'Berry Rose', accent: '#db2777', accentDark: '#9d174d', ring: '#f472b6', bgStart: '#fdf2f8', bgMid: '#fce7f3', barStart: '#fce7f3', barEnd: '#fbcfe8', emoji: '🩷' },
+      { name: 'Indigo', accent: '#4f46e5', accentDark: '#3730a3', ring: '#818cf8', bgStart: '#eef2ff', bgMid: '#e0e7ff', barStart: '#e0e7ff', barEnd: '#c7d2fe', emoji: '🔷' }
+    ];
+    const BASELINE_THEME = {
+      name: 'Slate Baseline', accent: '#475569', accentDark: '#334155', ring: '#94a3b8',
+      bgStart: '#f8fafc', bgMid: '#e2e8f0', barStart: '#f1f5f9', barEnd: '#e2e8f0', emoji: '⚪'
+    };
+
+    function getThemeForUserIdOrKey(viewKey) {
+      if (viewKey === 'baseline') return BASELINE_THEME;
+      const targetUserId = (viewKey === 'me' || !viewKey) ? (currentUser ? currentUser.id : null) : viewKey;
+      const dir = Array.isArray(groupDirectory) ? groupDirectory : [];
+      if (targetUserId && dir.length > 0) {
+        const idx = dir.findIndex(u => u.user_id === targetUserId);
+        if (idx >= 0) return USER_THEME_PALETTE[idx % USER_THEME_PALETTE.length];
+      }
+      if (!targetUserId && currentUser && currentUser.email && dir.length > 0) {
+        const em = currentUser.email.toLowerCase();
+        const idx = dir.findIndex(u => String(u.email || '').toLowerCase() === em);
+        if (idx >= 0) return USER_THEME_PALETTE[idx % USER_THEME_PALETTE.length];
+      }
+      return USER_THEME_PALETTE[0];
+    }
+
+    function applyPlanThemeVars(theme) {
+      const t = theme || USER_THEME_PALETTE[0];
+      const root = document.documentElement;
+      root.style.setProperty('--plan-accent', t.accent);
+      root.style.setProperty('--plan-accent-dark', t.accentDark);
+      root.style.setProperty('--plan-ring', t.ring);
+      root.style.setProperty('--plan-bg-start', t.bgStart);
+      root.style.setProperty('--plan-bg-mid', t.bgMid);
+      root.style.setProperty('--plan-bar-start', t.barStart);
+      root.style.setProperty('--plan-bar-end', t.barEnd);
+    }
+
     function renderPlanSwitcherUI() {
       const ws = document.getElementById('main-workspace');
       const isMyPlan = !isReadOnlyView && activeViewKey === 'me';
+      const activeTheme = getThemeForUserIdOrKey(activeViewKey || 'me');
+      applyPlanThemeVars(activeTheme);
+
       if (ws) {
+        ws.classList.add('is-themed-plan');
         ws.classList.toggle('is-readonly-view', !!isReadOnlyView);
         ws.classList.toggle('is-my-plan-view', isMyPlan);
       }
+      document.body.classList.add('is-themed-plan');
       document.body.classList.toggle('is-my-plan-active', isMyPlan);
 
       if (appState && appState.settings) {
         const baseTitle = `${appState.settings.tripTitle} — ${appState.settings.subtitle}`;
         document.title = isReadOnlyView
-          ? `[READ-ONLY: ${activeViewOwnerName}] ${baseTitle}`
-          : `[MY PLAN] ${baseTitle}`;
+          ? `${activeTheme.emoji} [READ-ONLY: ${activeViewOwnerName}] ${baseTitle}`
+          : `${activeTheme.emoji} [MY PLAN] ${baseTitle}`;
       }
 
       const idBadge = document.getElementById('plan-identity-badge');
@@ -3665,15 +3716,15 @@
         if (idBadge) {
           const roleSuffix = currentProfile.is_admin ? ' · Admin' : '';
           idBadge.textContent = isMyPlan
-            ? `MY PLAN · ${currentProfile.display_name}${roleSuffix}`
-            : `${currentProfile.display_name}${roleSuffix}`;
-          idBadge.className = isMyPlan ? 'tag is-my-plan' : (currentProfile.is_admin ? 'tag tag-ok' : 'tag tag-slate');
+            ? `${activeTheme.emoji} MY PLAN · ${currentProfile.display_name}${roleSuffix}`
+            : `${activeTheme.emoji} VIEWING · ${activeViewOwnerName} (Read-Only)`;
+          idBadge.className = 'tag is-plan-themed';
         }
         if (signOutBtn) signOutBtn.hidden = false;
       } else {
         if (idBadge) {
-          idBadge.textContent = isMyPlan ? 'MY PLAN · Local Preview' : 'Local Preview';
-          idBadge.className = isMyPlan ? 'tag is-my-plan' : 'tag tag-slate';
+          idBadge.textContent = isMyPlan ? `${activeTheme.emoji} MY PLAN · Local Preview` : `${activeTheme.emoji} VIEWING · ${activeViewOwnerName}`;
+          idBadge.className = 'tag is-plan-themed';
         }
         if (signOutBtn) signOutBtn.hidden = true;
       }
@@ -3681,17 +3732,19 @@
       if (sel) {
         const opts = [];
         const myName = (currentProfile && currentProfile.display_name) || 'My Plan';
-        opts.push(`<option value="me">My Plan (${escapeHtml(myName)} · Editable)</option>`);
-        (groupDirectory || []).forEach(u => {
+        const myTheme = getThemeForUserIdOrKey('me');
+        opts.push(`<option value="me">${myTheme.emoji} My Plan (${escapeHtml(myName)} · Editable)</option>`);
+        (groupDirectory || []).forEach((u, idx) => {
           if (currentUser && u.user_id && u.user_id !== currentUser.id) {
+            const uTheme = USER_THEME_PALETTE[idx % USER_THEME_PALETTE.length];
             const stamp = u.updated_at ? ` · ${new Date(u.updated_at).toLocaleDateString()}` : '';
-            opts.push(`<option value="${escapeHtml(u.user_id)}">${escapeHtml(u.display_name)} (Read-Only${stamp})</option>`);
+            opts.push(`<option value="${escapeHtml(u.user_id)}">${uTheme.emoji} ${escapeHtml(u.display_name)} (Read-Only${stamp})</option>`);
           }
         });
         if (currentUser) {
           const baseLabel = (currentProfile && currentProfile.is_admin && adminUnlocked)
-            ? 'Shared Baseline Template (Admin Edit)'
-            : 'Shared Baseline Template (Read-Only)';
+            ? `${BASELINE_THEME.emoji} Shared Baseline Template (Admin Edit)`
+            : `${BASELINE_THEME.emoji} Shared Baseline Template (Read-Only)`;
           opts.push(`<option value="baseline">${baseLabel}</option>`);
         }
         sel.innerHTML = opts.join('');
@@ -3701,7 +3754,7 @@
       if (banner) {
         banner.hidden = !isReadOnlyView;
         if (isReadOnlyView) {
-          if (bTitle) bTitle.textContent = `Read-Only Spectator Mode — ${activeViewOwnerName}`;
+          if (bTitle) bTitle.textContent = `${activeTheme.emoji} Read-Only Spectator Mode — ${activeViewOwnerName}`;
           if (bDesc) bDesc.textContent = activeViewKey === 'baseline'
             ? 'Viewing the shared starting template. Unlock Admin Control Center in Tab 06 to update it.'
             : `Only ${activeViewOwnerName} can edit their data.`;
@@ -7302,12 +7355,32 @@ Quotation Requirements:
         return;
       }
       tray.hidden = false;
+      const extractBtn = !isReadOnlyView
+        ? `<button type="button" class="btn btn-accent btn-sm ro-allow" style="padding:3px 9px; font-size:0.74rem;" onclick="runAutoExtractTicketsFromAttachments()">✨ Auto-Extract Tickets &amp; Update Plan</button>`
+        : '';
       tray.innerHTML = pendingAiAttachments.map((att, idx) => `
         <span class="ai-attach-chip">
           <span>📎 ${escapeHtml(att.name)}</span>
           <button type="button" class="ro-allow" onclick="removePendingAiAttachment(${idx})" aria-label="Remove attachment">×</button>
         </span>
-      `).join('');
+      `).join('') + extractBtn;
+    }
+
+    function runAutoExtractTicketsFromAttachments() {
+      if (isReadOnlyView) {
+        showAiDocError(`Cannot update ${activeViewOwnerName}'s plan. Switch back to "My Plan" first.`);
+        return;
+      }
+      if (!pendingAiAttachments.length || aiGenerating) return;
+      if (aiConfig.useWebSearch) {
+        aiConfig.useWebSearch = false;
+        saveAiConfig();
+        renderAiSettingsInputs();
+      }
+      handleAiChatSubmit(
+        null,
+        'Extract all flight dates/times (outbound departure, JRO/destination arrival, return departure, trip start & end), origin/destination airports, ticket total cost if shown, and EVERY traveler name listed on the attached ticket/confirmation, then immediately call apply_ticket_itinerary to update my dashboard and roster.'
+      );
     }
 
     function removePendingAiAttachment(idx) {
@@ -7617,10 +7690,19 @@ Quotation Requirements:
       },
       {
         name: 'update_settings',
-        description: 'Update global trip settings on your own plan such as maxBudget, includeFlightsInCap, includeVisasInCap, includeFuelInCap, syncOperatorRate, maxDailyDriveHours, fuelPriceTzs, flightBookingStatus, or rooms.',
+        description: 'Update global trip settings on your own plan such as maxBudget, tripStart, tripEnd, outboundDepart, jroArrival, jroDeparture, originAirport, destAirport, vehPickup, vehReturn, includeFlightsInCap, includeVisasInCap, includeFuelInCap, syncOperatorRate, maxDailyDriveHours, fuelPriceTzs, flightBookingStatus, or rooms.',
         parameters: {
           type: 'OBJECT',
           properties: {
+            tripStart: { type: 'STRING', description: 'Trip start date YYYY-MM-DD' },
+            tripEnd: { type: 'STRING', description: 'Trip end date YYYY-MM-DD' },
+            originAirport: { type: 'STRING', description: 'Origin IATA airport code, e.g. IAD' },
+            destAirport: { type: 'STRING', description: 'Destination IATA airport code, e.g. JRO' },
+            outboundDepart: { type: 'STRING', description: 'Outbound flight departure local datetime YYYY-MM-DDTHH:MM' },
+            jroArrival: { type: 'STRING', description: 'Arrival at destination airport local datetime YYYY-MM-DDTHH:MM' },
+            jroDeparture: { type: 'STRING', description: 'Return flight departure local datetime YYYY-MM-DDTHH:MM' },
+            vehPickup: { type: 'STRING', description: '4x4 pickup local datetime YYYY-MM-DDTHH:MM' },
+            vehReturn: { type: 'STRING', description: '4x4 return local datetime YYYY-MM-DDTHH:MM' },
             maxBudget: { type: 'NUMBER', description: 'Target maximum budget cap in USD' },
             includeFlightsInCap: { type: 'BOOLEAN', description: 'Whether international flights are included in budget cap' },
             includeVisasInCap: { type: 'BOOLEAN', description: 'Whether visas are included in budget cap' },
@@ -7739,6 +7821,38 @@ Quotation Requirements:
             otherUserName: { type: 'STRING', description: 'Optional traveler name or email to compare against; omit to summarize all active group plans.' }
           }
         }
+      },
+      {
+        name: 'apply_ticket_itinerary',
+        description: 'Auto-load extracted flight ticket details into your personal plan: updates travel/flight dates, origin/destination airports, flight cost & Booked & Confirmed status, adjusts 4x4 airport buffers if needed, and loads/matches traveler names on the roster with ticket=true.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            originAirport: { type: 'STRING', description: 'Origin airport IATA code (e.g. IAD)' },
+            destAirport: { type: 'STRING', description: 'Destination airport IATA code (e.g. JRO)' },
+            tripStart: { type: 'STRING', description: 'First trip day YYYY-MM-DD (typically outbound departure date)' },
+            tripEnd: { type: 'STRING', description: 'Last trip day YYYY-MM-DD (typically return arrival or JRO departure date)' },
+            outboundDepart: { type: 'STRING', description: 'Outbound flight departure YYYY-MM-DDTHH:MM' },
+            jroArrival: { type: 'STRING', description: 'Destination arrival YYYY-MM-DDTHH:MM' },
+            jroDeparture: { type: 'STRING', description: 'Destination return flight departure YYYY-MM-DDTHH:MM' },
+            flightTotalCost: { type: 'NUMBER', description: 'Total ticket fare cost in USD if shown' },
+            flightBookingStatus: { type: 'STRING', enum: ['Unbooked Benchmark', 'Tracking / Hold', 'Booked & Confirmed'] },
+            autoAdjustVehicleWindow: { type: 'BOOLEAN', description: 'If true (default), shifts vehPickup/vehReturn if needed to satisfy airport clearance & check-in buffers' },
+            travelers: {
+              type: 'ARRAY',
+              description: 'List of travelers extracted from the uploaded ticket/confirmation',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING', description: 'Traveler full name as printed on ticket' },
+                  type: { type: 'STRING', enum: ['Adult', 'Child'] },
+                  ticket: { type: 'BOOLEAN', description: 'Defaults to true' }
+                },
+                required: ['name']
+              }
+            }
+          }
+        }
       }
     ];
 
@@ -7746,7 +7860,8 @@ Quotation Requirements:
       'update_settings',
       'update_itinerary_row',
       'update_passenger',
-      'toggle_checklist_item'
+      'toggle_checklist_item',
+      'apply_ticket_itinerary'
     ]);
 
     function classifyConflictCategory(typeStr) {
@@ -7828,6 +7943,8 @@ Quotation Requirements:
 
       if (name === 'update_settings') {
         const allowed = [
+          'tripStart', 'tripEnd', 'originAirport', 'destAirport',
+          'outboundDepart', 'jroArrival', 'jroDeparture', 'vehPickup', 'vehReturn',
           'maxBudget', 'includeFlightsInCap', 'includeVisasInCap', 'includeFuelInCap',
           'syncOperatorRate', 'maxDailyDriveHours', 'fuelPriceTzs', 'fxTzsPerUsd',
           'fuelKmPerLiter', 'gameDriveKmPerDay', 'flightTotalCost', 'flightBookingStatus',
@@ -8039,6 +8156,110 @@ Quotation Requirements:
         };
       }
 
+      if (name === 'apply_ticket_itinerary') {
+        const formatLocalIsoMinute = (ms) => {
+          const d = new Date(ms);
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        };
+
+        const updatedDates = {};
+        ['originAirport', 'destAirport', 'tripStart', 'tripEnd', 'outboundDepart', 'jroArrival', 'jroDeparture'].forEach(k => {
+          if (a[k] && String(a[k]).trim()) {
+            s[k] = String(a[k]).trim();
+            updatedDates[k] = s[k];
+          }
+        });
+        if (!updatedDates.tripStart && updatedDates.outboundDepart) {
+          s.tripStart = updatedDates.outboundDepart.slice(0, 10);
+          updatedDates.tripStart = s.tripStart;
+        }
+        if (!updatedDates.tripEnd && updatedDates.jroDeparture) {
+          s.tripEnd = updatedDates.jroDeparture.slice(0, 10);
+          updatedDates.tripEnd = s.tripEnd;
+        }
+        if (a.flightTotalCost !== undefined && a.flightTotalCost !== null && !isNaN(Number(a.flightTotalCost))) {
+          s.flightTotalCost = Math.max(0, Number(a.flightTotalCost));
+          updatedDates.flightTotalCost = s.flightTotalCost;
+        }
+        s.flightBookingStatus = a.flightBookingStatus || 'Booked & Confirmed';
+        updatedDates.flightBookingStatus = s.flightBookingStatus;
+
+        if (a.autoAdjustVehicleWindow !== false) {
+          const arrMs = Date.parse(s.jroArrival);
+          const depMs = Date.parse(s.jroDeparture);
+          const arrBufMs = (Number(s.arrivalClearanceMins) || 90) * 60000;
+          const depBufMs = (Number(s.departureBufferMins) || 180) * 60000;
+          if (!isNaN(arrMs)) {
+            const pickMs = Date.parse(s.vehPickup);
+            if (isNaN(pickMs) || pickMs < arrMs + arrBufMs) {
+              s.vehPickup = formatLocalIsoMinute(arrMs + arrBufMs);
+              updatedDates.vehPickup = s.vehPickup;
+            }
+          }
+          if (!isNaN(depMs)) {
+            const retMs = Date.parse(s.vehReturn);
+            if (isNaN(retMs) || retMs > depMs - depBufMs) {
+              s.vehReturn = formatLocalIsoMinute(depMs - depBufMs);
+              updatedDates.vehReturn = s.vehReturn;
+            }
+          }
+        }
+
+        const loadedTravelers = [];
+        if (Array.isArray(a.travelers) && a.travelers.length) {
+          if (!Array.isArray(s.passengers)) s.passengers = [];
+          a.travelers.forEach(tr => {
+            const rawName = String(tr && tr.name ? tr.name : '').trim();
+            if (!rawName) return;
+            const pType = tr.type === 'Child' ? 'Child' : 'Adult';
+            const ticketConfirmed = tr.ticket === undefined ? true : !!tr.ticket;
+            const norm = rawName.toLowerCase();
+
+            let match = s.passengers.find(p => String(p.name || '').trim().toLowerCase() === norm);
+            if (match) {
+              match.ticket = ticketConfirmed;
+              if (tr.type) match.type = pType;
+              loadedTravelers.push({ action: 'matched', name: match.name, type: match.type });
+              return;
+            }
+            const placeholder = s.passengers.find(p => /^traveler\s+\d+$/i.test(String(p.name || '').trim()));
+            if (placeholder) {
+              placeholder.name = rawName;
+              placeholder.type = pType;
+              placeholder.ticket = ticketConfirmed;
+              loadedTravelers.push({ action: 'filled_placeholder', name: placeholder.name, type: placeholder.type });
+              return;
+            }
+            const newPax = {
+              id: 'pax-' + (s.passengers.length + 1),
+              name: rawName,
+              type: pType,
+              ticket: ticketConfirmed,
+              passport: false,
+              visa: false,
+              vaccines: false,
+              insurance: false
+            };
+            s.passengers.push(newPax);
+            loadedTravelers.push({ action: 'added', name: newPax.name, type: newPax.type });
+          });
+          syncPartyCountsFromRoster();
+        }
+
+        await savePersistedState(true);
+        renderAll();
+        const res = runValidationEngine();
+        return {
+          status: 'ticket_itinerary_applied',
+          updatedSettings: updatedDates,
+          loadedTravelers,
+          totalTravelersNow: res.paxCount,
+          conflictCountAfterUpdate: res.conflicts.length,
+          conflictsSummary: res.conflicts.slice(0, 6).map(c => `${c.type}: ${c.detail}`)
+        };
+      }
+
       return { error: `Unknown tool: ${name}` };
     }
 
@@ -8056,6 +8277,7 @@ Quotation Requirements:
       return `You are the Gemini Expedition Copilot embedded inside "${s.tripTitle} — ${s.subtitle}".
 ${viewNote}
 ALWAYS call the provided tools to read live numbers, conflicts, group comparisons, or to update trip state. NEVER guess numbers or pretend to make an edit without calling the tool.
+TICKET / CONFIRMATION EXTRACTION: When the user uploads or pastes flight tickets, e-tickets, screenshots, or confirmation emails in Edit Mode, extract all visible traveler names, origin/destination IATA airport codes, departure/arrival dates & local times (YYYY-MM-DD / YYYY-MM-DDTHH:MM), and total fare if shown, then call apply_ticket_itinerary so travel dates, 4x4 airport buffers, and the traveler roster auto-update automatically (and report any remaining date conflicts with existing hotel rows if the trip dates shifted).
 If the user asks for an impossible or destructive out-of-scope action (such as deleting the entire itinerary or booking real external flights), refuse clearly and do NOT call mutation tools.
 
 Passengers in viewed plan: ${paxNames}
@@ -8173,7 +8395,7 @@ Checklist IDs: ${chkIndex}`;
       const atts = pendingAiAttachments.slice();
       if (!rawText && atts.length === 0) return;
 
-      const userText = rawText || `Analyze the attached document(s) (${atts.map(a => a.name).join(', ')}) and summarize or extract relevant Tanzania 2027 trip details.`;
+      const userText = rawText || `Analyze the attached document(s) (${atts.map(a => a.name).join(', ')}). If they contain flight tickets or confirmations, extract all travel/flight dates, airports, fare, and traveler names and call apply_ticket_itinerary to update my plan; otherwise summarize the document.`;
       if (input && overrideText === undefined) {
         input.value = '';
         autoGrowAiInput(input);
