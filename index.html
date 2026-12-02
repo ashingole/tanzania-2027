@@ -610,6 +610,18 @@
     .tag-green { background: var(--positive-bg); color: var(--positive); }
     .tag-red { background: var(--error-bg); color: var(--error); }
     .tag-warn { background: var(--warning-bg); color: var(--warning); }
+    .mode-info-btn {
+      cursor: pointer;
+      border: 1px solid currentColor;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: filter var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .mode-info-btn:hover {
+      filter: brightness(0.92);
+      transform: translateY(-1px);
+    }
 
     /* Tables */
     .table-wrap {
@@ -2021,6 +2033,7 @@
           <button type="button" class="filter-chip" id="filter-drive" onclick="filterRouteLegs('drive')">Drive IS Activity</button>
           <button type="button" class="filter-chip" id="filter-base" onclick="filterRouteLegs('base')">Base Decompression</button>
           <button type="button" class="filter-chip" id="filter-wildlife" onclick="filterRouteLegs('wildlife')">Core Wildlife / Crater</button>
+          <button type="button" class="filter-chip ro-allow" onclick="openModeInfoModal(-1)" title="Learn what every expedition mode means">Mode Guide ⓘ</button>
         </div>
 
         <div class="table-wrap">
@@ -4607,6 +4620,119 @@
       savePersistedState(false);
     }
 
+    const ROUTE_MODE_GUIDE = {
+      'Base Activity': {
+        tagClass: 'tag-green',
+        headline: 'Rest & On-Site Experience (Stay Put, Unpack & Recharge)',
+        meaning: 'You stay put at one lodge or camp with very little or no 4x4 driving that day. Activities happen right from the property (arrival recovery showers, lakeside paddling, coffee walks, pools, or hammocks).',
+        pace: 'Very Low Driving · High Rest & Recovery',
+        tip: 'Used on jet-lag arrival night or mid-trip decompression breaks (like Speke Bay on Lake Victoria) so nobody burns out.'
+      },
+      'Drive IS Activity': {
+        tagClass: 'tag-slate',
+        headline: 'Scenic Road-Trip & Wildlife-Along-the-Way Transit Day',
+        meaning: 'The overland drive between regions IS the main event of the day — passing Maasai bomas, Rift Valley escarpments, highland forests, or roadside wildlife on your way from point A to point B.',
+        pace: 'Higher Driving Hours · Scenic Sightseeing En Route',
+        tip: 'Pack snacks, water, and camera handy in the front; afternoon check-in lets everyone stretch and relax.'
+      },
+      'Drive + Base': {
+        tagClass: 'tag-slate',
+        headline: 'Morning Transfer + Relaxed Walk/Excursion from One Camp',
+        meaning: 'Part of the day is an off-road 4x4 transfer to your next base, and the rest is spent on a gentle grounded excursion directly around that lodge or camp (like the flat Lake Natron waterfall walk & dusk flamingos).',
+        pace: 'Moderate Mixed Day · Half Transfer / Half Walking or Camp Time',
+        tip: 'Sturdy walking shoes or water sandals help for gorge/waterfront paths once you reach camp.'
+      },
+      'Drive + Crater': {
+        tagClass: 'tag-gold',
+        headline: 'Base-Stay in the Highlands Paired with Ngorongoro Crater Floor Descent',
+        meaning: 'You stay planted in cool highlands (Karatu) without moving luggage every night, and spend a dedicated early-morning descent down into the 600m-deep volcanic Crater floor where predators and black rhino concentrate.',
+        pace: 'Early Dawn Start (06:30) · High Wildlife Reward · Lodge Rest Afternoon',
+        tip: 'Bring a warm fleece for the chilly 06:30 crater rim wait, then return to camp early afternoon to unwind.'
+      },
+      'Wildlife Loops': {
+        tagClass: 'tag-gold',
+        headline: 'Classic Dawn & Golden-Hour Safari Game Drives (Plus Midday Siesta)',
+        meaning: 'You are stationed deep inside prime wildlife territory (like Seronera in Central Serengeti). Instead of sitting in the Cruiser all day, you loop out at 06:30–10:30, break for a 3-hour camp lunch/nap during midday heat, and head back out 16:00–18:30.',
+        pace: 'Split Morning & Evening Drives · Midday Camp Siesta',
+        tip: 'Best predator action is around dawn & dusk — midday is intentionally unscheduled so the group stays fresh.'
+      },
+      'Migration Track': {
+        tagClass: 'tag-gold',
+        headline: 'Targeted Big-Five & Great Migration Herd Tracking',
+        meaning: 'Dedicated safari days following seasonal wildebeest & zebra migration corridors, river crossings, crocodile pods, and accompanying lions along key river valleys like the Western Serengeti / Grumeti.',
+        pace: 'Flexible Off-Loop Safari Drives · Focused Photography & Herd Tracking',
+        tip: 'Expect rougher dirt tracks and spontaneous pauses at river bends and kopjes when herds move.'
+      }
+    };
+
+    function openModeInfoModal(legIdx) {
+      const m = document.getElementById('summary-detail-modal');
+      const pill = document.getElementById('summary-modal-pill');
+      const title = document.getElementById('summary-modal-title');
+      const badge = document.getElementById('summary-modal-badge');
+      const body = document.getElementById('summary-modal-body');
+      if (!m || !body) return;
+
+      const legs = (appState && Array.isArray(appState.routeLegs)) ? appState.routeLegs : [];
+      const selectedLeg = (legIdx >= 0 && legs[legIdx]) ? legs[legIdx] : null;
+      const selectedMode = selectedLeg ? selectedLeg.mode : '';
+      const info = selectedMode ? (ROUTE_MODE_GUIDE[selectedMode] || {
+        tagClass: 'tag-slate',
+        headline: selectedMode,
+        meaning: selectedLeg.activity || 'Custom expedition pacing mode.',
+        pace: selectedLeg.driveHoursLabel || 'Varies by day',
+        tip: 'Tap the leg row for the interactive route map and lodging links.'
+      }) : null;
+
+      pill.textContent = 'Expedition Mode Guide';
+      title.textContent = selectedLeg ? `${selectedLeg.mode}` : 'What Every Route Mode Means';
+      badge.className = `tag ${info ? info.tagClass : 'tag-slate'}`;
+      badge.textContent = selectedLeg ? selectedLeg.leg : `${Object.keys(ROUTE_MODE_GUIDE).length} Modes`;
+
+      let html = '';
+      if (selectedLeg && info) {
+        html += `
+          <div class="validation-banner is-green" style="margin:0 0 14px; border-left:5px solid var(--secondary);">
+            <h3 class="banner-title" style="margin-bottom:4px;">${escapeHtml(info.headline)}</h3>
+            <p style="margin:0 0 8px; font-size:0.92rem; color:var(--on-surface);">${escapeHtml(info.meaning)}</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <span class="tag tag-slate">${escapeHtml(info.pace)}</span>
+              <span class="tag tag-gold">${escapeHtml(selectedLeg.dateRange)} · ${escapeHtml(selectedLeg.driveHoursLabel)}</span>
+            </div>
+            <p style="margin:0; font-size:0.84rem; color:var(--on-surface-variant);"><strong>Practical Tip:</strong> ${escapeHtml(info.tip)}</p>
+          </div>
+          <div class="summary-audit-item" style="margin-bottom:14px;">
+            <div>
+              <strong>Applied to ${escapeHtml(selectedLeg.leg)}: ${escapeHtml(selectedLeg.dest)}</strong>
+              <div style="font-size:0.82rem; color:var(--on-surface-variant);">Road: ${escapeHtml(selectedLeg.road)} · Activity: ${escapeHtml(selectedLeg.activity)}</div>
+            </div>
+            <button type="button" class="btn btn-accent btn-sm ro-allow" onclick="closeSummaryModal(); openLegMapModal(${legIdx});">Open Leg Map ↗</button>
+          </div>
+        `;
+      }
+
+      html += `
+        <div class="nav-label" style="padding-left:0; margin-bottom:6px;">All Route Modes Explained</div>
+        <div class="summary-audit-list">
+          ${Object.entries(ROUTE_MODE_GUIDE).map(([name, g]) => `
+            <div class="summary-audit-item ${name === selectedMode ? 'is-ok' : ''}">
+              <div style="flex:1; min-width:0;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
+                  <span class="tag ${g.tagClass}">${escapeHtml(name)}</span>
+                  <strong>${escapeHtml(g.headline)}</strong>
+                </div>
+                <div style="font-size:0.83rem; color:var(--on-surface);">${escapeHtml(g.meaning)}</div>
+                <div style="font-size:0.78rem; color:var(--on-surface-variant); margin-top:2px;"><em>${escapeHtml(g.pace)}</em> · Tip: ${escapeHtml(g.tip)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      body.innerHTML = html;
+      m.hidden = false;
+    }
+
     function renderRouteTable() {
       const tbody = document.getElementById('route-table-body');
       const filter = appState.routeFilter || 'all';
@@ -4625,7 +4751,7 @@
           <td class="td-num">${item.miles} mi (${item.km} km)<br>${escapeHtml(item.driveHoursLabel)}</td>
           <td>${escapeHtml(item.road)}</td>
           <td>${escapeHtml(item.activity)}</td>
-          <td><span class="tag ${badgeCls}">${escapeHtml(item.mode)}</span></td>
+          <td><button type="button" class="tag ${badgeCls} mode-info-btn ro-allow" onclick="event.stopPropagation(); openModeInfoModal(${idx})" title="Tap to see what '${escapeHtml(item.mode)}' means"><span>${escapeHtml(item.mode)}</span><span aria-hidden="true" style="opacity:0.75;">ⓘ</span></button></td>
           <td>${escapeHtml(item.accomm)}${linksHtml}</td>
           <td><button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); openLegMapModal(${idx})">Map</button></td>
         </tr>`;
@@ -6505,7 +6631,7 @@ Quotation Requirements:
         if (!target || !target.closest) return true;
         if (target.closest('#plan-switcher-bar, #spectator-banner, #ai-side-pane, #ctx-menu, .sidebar, .top-header, #auth-gate, #summary-detail-modal, #vault-modal, #top-expenditure-strip, #panel-mydocs, #panel-alldocs')) return true;
         if (target.closest('#admin-control-card')) return true;
-        if (target.closest('.figure-card.is-clickable')) return true;
+        if (target.closest('.figure-card.is-clickable, .mode-info-btn')) return true;
         // Allow view-only filters (except applyPreset simulations), tabs, modal open/close, pop-out, exports, and account/cloud controls
         if (target.closest('.filter-chip:not([onclick*="applyPreset"]), #layer-osm, #layer-topo, #layer-sat, #map-show-circuit, #map-show-fuel, #map-gmaps-pin-link')) return true;
         if (target.closest('button[onclick*="popOutMapWindow"], button[onclick*="closeLegMapModal"], button[onclick*="openLegMapModal"]')) return true;
