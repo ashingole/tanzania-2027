@@ -3396,6 +3396,45 @@
       try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig)); } catch (e) {}
     }
 
+    let authBootstrapPromise = null;
+
+    function extractOAuthErrorFromUrl() {
+      try {
+        const searchParams = new URLSearchParams(window.location.search || '');
+        const rawHash = (window.location.hash || '').replace(/^#/, '');
+        const hashParams = new URLSearchParams(rawHash.includes('=') ? rawHash : '');
+        const errCode = searchParams.get('error_code') || hashParams.get('error_code') || '';
+        const err = searchParams.get('error') || hashParams.get('error') || '';
+        const errDesc = searchParams.get('error_description') || hashParams.get('error_description') || '';
+        if (!err && !errCode && !errDesc) return '';
+
+        const cleanUrl = new URL(window.location.href);
+        ['error', 'error_code', 'error_description'].forEach(k => cleanUrl.searchParams.delete(k));
+        if (hashParams.has('error') || hashParams.has('error_code') || hashParams.has('error_description')) {
+          cleanUrl.hash = '';
+        }
+        window.history.replaceState({}, '', cleanUrl.toString());
+
+        if (errCode === 'signup_disabled' || /signups?\s+not\s+allowed/i.test(errDesc)) {
+          return "Google sign-in was blocked by Supabase ('Signups not allowed'). Admin: either add this Gmail under Supabase → Authentication → Users (Auto Confirm ON), or enable 'Allow new users to sign up' in Supabase Auth settings.";
+        }
+        return errDesc || err || errCode;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    async function completeSignedInSession(user) {
+      if (!user) return false;
+      currentUser = user;
+      if (!authBootstrapPromise) {
+        authBootstrapPromise = bootstrapSignedInUser().finally(() => {
+          authBootstrapPromise = null;
+        });
+      }
+      return await authBootstrapPromise;
+    }
+
     function initSupabaseClient() {
       if (!cloudConfig.supabaseUrl || !cloudConfig.supabaseAnonKey || !window.supabase) {
         supabaseClient = null;
@@ -3406,9 +3445,8 @@
         if (!authListenerAttached) {
           authListenerAttached = true;
           supabaseClient.auth.onAuthStateChange(async (event, session) => {
-            if (event === 'SIGNED_IN' && session && session.user && (!currentUser || currentUser.id !== session.user.id)) {
-              currentUser = session.user;
-              const ok = await bootstrapSignedInUser();
+            if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session && session.user && (!currentProfile || !currentUser || currentUser.id !== session.user.id)) {
+              const ok = await completeSignedInSession(session.user);
               if (ok) {
                 hideAuthGate();
                 renderAll();
@@ -9028,18 +9066,18 @@ Checklist IDs: ${chkIndex}`;
       activeViewKey = getInitialTabViewKey();
 
       if (cloudConfig.enabled && cloudConfig.requireAuthGate) {
+        const oauthErr = extractOAuthErrorFromUrl();
         if (supabaseClient) {
           try {
             const { data } = await supabaseClient.auth.getSession();
             if (data && data.session && data.session.user) {
-              currentUser = data.session.user;
-              const ok = await bootstrapSignedInUser();
+              const ok = await completeSignedInSession(data.session.user);
               if (!ok) return;
             }
           } catch (e) {}
         }
         if (!currentUser) {
-          showAuthGate(ALLOW_LOCAL_SEED_FALLBACK);
+          showAuthGate(ALLOW_LOCAL_SEED_FALLBACK, oauthErr);
           return;
         }
       }
